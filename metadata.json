@@ -1,0 +1,6 @@
+{
+  "name": "Little Bloom",
+  "description": "Multi-branch play school management, digital attendance, fee receipts, WhatsApp reminders, and parent portal app.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Little Bloom</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_students">Students</string>
+    <string name="nav_fees">Fees</string>
+    <string name="nav_attendance">Attendance</string>
+    <string name="nav_settings">Settings</string>
+    <string name="parent_nav_overview">Overview</string>
+    <string name="parent_nav_attendance">Attendance</string>
+    <string name="parent_nav_fees">Fees</string>
+    <string name="parent_nav_activities">Activities</string>
+    <string name="cd_school_hero">Play school campus illustration</string>
+    <string name="cd_parent_banner">Preschool learning activities illustration</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_logout">Switch role or log out</string>
+    <string name="cd_branch_switcher">Switch branch</string>
+</resources>
