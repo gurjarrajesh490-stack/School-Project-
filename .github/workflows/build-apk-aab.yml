@@ -1,0 +1,95 @@
+name: Build APK & AAB
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Little Bloom APK & AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Prepare CI keystores
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          if [ ! -f my-upload-key.jks ]; then
+            keytool -genkeypair -v \
+              -keystore my-upload-key.jks \
+              -storepass "${STORE_PASSWORD:-littlebloom123}" \
+              -alias upload \
+              -keypass "${KEY_PASSWORD:-littlebloom123}" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Little Bloom,O=Little Bloom Play Schools,C=IN"
+          fi
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Build Debug APK, Release APK, and Release AAB
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'littlebloom123' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'littlebloom123' }}
+        run: |
+          gradle assembleDebug assembleRelease bundleRelease --no-daemon
+
+      - name: Collect APK & AAB files
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/LittleBloom-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/LittleBloom-release.apk
+          cp app/build/outputs/bundle/release/app-release.aab dist/LittleBloom-release.aab
+          ls -lh dist/
+
+      - name: Upload APK & AAB Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: LittleBloom-APK-and-AAB
+          path: dist/*
+
+      - name: Publish Direct Download Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest \
+              dist/LittleBloom-debug.apk \
+              dist/LittleBloom-release.apk \
+              dist/LittleBloom-release.aab \
+              --clobber
+          else
+            gh release create latest \
+              dist/LittleBloom-debug.apk \
+              dist/LittleBloom-release.apk \
+              dist/LittleBloom-release.aab \
+              --title "Little Bloom — Direct APK & AAB Download" \
+              --notes "Direct download links for Little Bloom Play Schools Android App (APK for direct phone install, AAB for Google Play Console)."
+          fi
