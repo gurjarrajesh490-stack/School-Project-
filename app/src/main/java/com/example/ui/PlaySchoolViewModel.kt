@@ -43,6 +43,13 @@ enum class AdminModule(val title: String) {
     NOTICES("Notices & Events")
 }
 
+enum class TeacherTab(val label: String) {
+    HOME("Home"),
+    ATTENDANCE("Attendance"),
+    ACTIVITIES("Activities"),
+    STUDENTS("My Batch")
+}
+
 enum class ParentTab(val label: String) {
     OVERVIEW("Overview"),
     ATTENDANCE("Attendance"),
@@ -53,9 +60,10 @@ enum class ParentTab(val label: String) {
 data class PlaySchoolUiState(
     val isReady: Boolean = false,
     val session: UserSession = UserSession.LoggedOut,
-    val selectedBranchId: Int? = null, // null = All Branches (Super Admin only)
+    val selectedBranchId: Int? = null, // null = Master Franchise Overview (FranchiseOwner only)
     val activeAdminTab: AdminTab = AdminTab.HOME,
     val activeModule: AdminModule? = null,
+    val activeTeacherTab: TeacherTab = TeacherTab.HOME,
     val activeParentTab: ParentTab = ParentTab.OVERVIEW,
     val preselectedReminderStudentId: Int? = null,
     val receiptModalPayment: FeePaymentEntity? = null,
@@ -74,23 +82,51 @@ data class PlaySchoolUiState(
 ) {
     val effectiveBranchId: Int?
         get() = when (val s = session) {
-            is UserSession.BranchAdmin -> s.branchId
-            is UserSession.SuperAdmin -> selectedBranchId
+            is UserSession.Principal -> s.branchId
+            is UserSession.Teacher -> s.branchId
+            is UserSession.FranchiseOwner -> selectedBranchId
             is UserSession.Parent -> students.find { it.id == s.studentId }?.branchId
             UserSession.LoggedOut -> null
         }
 
+    val activeBranch: BranchEntity?
+        get() = effectiveBranchId?.let { id -> branches.find { it.id == id } }
+
+    fun activeBatches(): List<String> =
+        activeBranch?.batchList() ?: settings.batchList()
+
+    fun activePlans(): List<MembershipPlanOption> =
+        activeBranch?.planList() ?: settings.planList()
+
     val filteredStudents: List<StudentEntity>
-        get() = effectiveBranchId?.let { bid -> students.filter { it.branchId == bid } } ?: students
+        get() {
+            val byBranch = effectiveBranchId?.let { bid -> students.filter { it.branchId == bid } } ?: students
+            return when (val s = session) {
+                is UserSession.Teacher -> byBranch.filter { it.batch.equals(s.assignedBatch, ignoreCase = true) }
+                else -> byBranch
+            }
+        }
 
     val filteredPayments: List<FeePaymentEntity>
         get() = effectiveBranchId?.let { bid -> payments.filter { it.branchId == bid } } ?: payments
 
     val filteredAttendance: List<AttendanceEntity>
-        get() = effectiveBranchId?.let { bid -> attendance.filter { it.branchId == bid } } ?: attendance
+        get() {
+            val byBranch = effectiveBranchId?.let { bid -> attendance.filter { it.branchId == bid } } ?: attendance
+            return when (val s = session) {
+                is UserSession.Teacher -> byBranch.filter { it.batch.equals(s.assignedBatch, ignoreCase = true) }
+                else -> byBranch
+            }
+        }
 
     val filteredActivities: List<ActivityPostEntity>
-        get() = effectiveBranchId?.let { bid -> activities.filter { it.branchId == bid } } ?: activities
+        get() {
+            val byBranch = effectiveBranchId?.let { bid -> activities.filter { it.branchId == bid } } ?: activities
+            return when (val s = session) {
+                is UserSession.Teacher -> byBranch.filter { it.batch.equals(s.assignedBatch, ignoreCase = true) }
+                else -> byBranch
+            }
+        }
 
     val filteredTeachers: List<TeacherEntity>
         get() = effectiveBranchId?.let { bid -> teachers.filter { it.branchId == bid } } ?: teachers
@@ -105,8 +141,8 @@ data class PlaySchoolUiState(
         get() = effectiveBranchId?.let { bid -> callbackRequests.filter { it.branchId == bid } } ?: callbackRequests
 
     fun branchName(branchId: Int?): String =
-        if (branchId == null) "All Branches"
-        else branches.find { it.id == branchId }?.name ?: "Branch #$branchId"
+        if (branchId == null) "All Franchise Schools"
+        else branches.find { it.id == branchId }?.name ?: "School #$branchId"
 
     fun branchById(branchId: Int): BranchEntity? = branches.find { it.id == branchId }
 
@@ -130,14 +166,17 @@ data class PlaySchoolUiState(
     }
 
     fun totalPendingFees(): Int = filteredStudents.sumOf { it.dueAmount }
-
     fun totalCollectedFees(): Int = filteredPayments.sumOf { it.amount }
-
     fun expiringCount(): Int = filteredStudents.count { it.status == "EXPIRING_SOON" }
 
     val activeParentStudent: StudentEntity?
         get() = (session as? UserSession.Parent)?.let { p ->
             students.find { it.id == p.studentId }
+        }
+
+    val activeTeacher: TeacherEntity?
+        get() = (session as? UserSession.Teacher)?.let { t ->
+            teachers.find { it.id == t.teacherId }
         }
 }
 
@@ -147,6 +186,7 @@ private data class NavState(
     val selectedBranchId: Int? = null,
     val activeAdminTab: AdminTab = AdminTab.HOME,
     val activeModule: AdminModule? = null,
+    val activeTeacherTab: TeacherTab = TeacherTab.HOME,
     val activeParentTab: ParentTab = ParentTab.OVERVIEW,
     val preselectedReminderStudentId: Int? = null,
     val receiptModalPayment: FeePaymentEntity? = null,
@@ -190,6 +230,7 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
             selectedBranchId = nav.selectedBranchId,
             activeAdminTab = nav.activeAdminTab,
             activeModule = nav.activeModule,
+            activeTeacherTab = nav.activeTeacherTab,
             activeParentTab = nav.activeParentTab,
             preselectedReminderStudentId = nav.preselectedReminderStudentId,
             receiptModalPayment = nav.receiptModalPayment,
@@ -219,23 +260,76 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    // Session & Navigation
-    fun loginAsSuperAdmin() {
+    // 4-Role Session Login
+    fun loginAsFranchiseOwner() {
         navState.value = navState.value.copy(
-            session = UserSession.SuperAdmin,
+            session = UserSession.FranchiseOwner,
             selectedBranchId = null,
             activeAdminTab = AdminTab.HOME,
             activeModule = null
         )
     }
 
-    fun loginAsBranchAdmin(branchId: Int) {
+    fun loginAsPrincipalByCredentials(loginId: String, password: String): String? {
+        val idClean = loginId.trim().lowercase()
+        val passClean = password.trim()
+        val match = uiState.value.branches.find {
+            it.principalEmail.trim().lowercase() == idClean && it.principalPassword == passClean
+        } ?: return "Invalid Principal Login ID or Password. Check credentials shared by Franchise Owner."
+        if (!match.isActive) {
+            return "${match.name} is currently Suspended. Please contact the Franchise Owner."
+        }
         navState.value = navState.value.copy(
-            session = UserSession.BranchAdmin(branchId),
-            selectedBranchId = branchId,
+            session = UserSession.Principal(match.id),
+            selectedBranchId = match.id,
             activeAdminTab = AdminTab.HOME,
             activeModule = null
         )
+        return null
+    }
+
+    fun loginAsPrincipalDirect(branch: BranchEntity): String? {
+        if (!branch.isActive) {
+            return "${branch.name} is currently Suspended by the Franchise Owner."
+        }
+        navState.value = navState.value.copy(
+            session = UserSession.Principal(branch.id),
+            selectedBranchId = branch.id,
+            activeAdminTab = AdminTab.HOME,
+            activeModule = null
+        )
+        return null
+    }
+
+    fun loginAsTeacherByCredentials(loginId: String, password: String): String? {
+        val idClean = loginId.trim().lowercase()
+        val passClean = password.trim()
+        val match = uiState.value.teachers.find {
+            it.email.trim().lowercase() == idClean && it.password == passClean
+        } ?: return "Invalid Teacher Login ID or Password. Ask your School Principal for credentials."
+        val school = uiState.value.branches.find { it.id == match.branchId }
+        if (school != null && !school.isActive) {
+            return "${school.name} is currently Suspended. Login disabled."
+        }
+        navState.value = navState.value.copy(
+            session = UserSession.Teacher(match.id, match.branchId, match.assignedBatch),
+            selectedBranchId = match.branchId,
+            activeTeacherTab = TeacherTab.HOME
+        )
+        return null
+    }
+
+    fun loginAsTeacherDirect(teacher: TeacherEntity): String? {
+        val school = uiState.value.branches.find { it.id == teacher.branchId }
+        if (school != null && !school.isActive) {
+            return "${school.name} is currently Suspended."
+        }
+        navState.value = navState.value.copy(
+            session = UserSession.Teacher(teacher.id, teacher.branchId, teacher.assignedBatch),
+            selectedBranchId = teacher.branchId,
+            activeTeacherTab = TeacherTab.HOME
+        )
+        return null
     }
 
     fun loginAsParentByCredentials(phone: String, pin: String): String? {
@@ -267,14 +361,19 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
         navState.value = navState.value.copy(
             session = UserSession.LoggedOut,
             activeModule = null,
+            selectedBranchId = null,
             preselectedReminderStudentId = null,
             receiptModalPayment = null
         )
     }
 
     fun selectBranch(branchId: Int?) {
-        if (navState.value.session is UserSession.SuperAdmin) {
-            navState.value = navState.value.copy(selectedBranchId = branchId)
+        if (navState.value.session is UserSession.FranchiseOwner) {
+            navState.value = navState.value.copy(
+                selectedBranchId = branchId,
+                activeAdminTab = AdminTab.HOME,
+                activeModule = null
+            )
         }
     }
 
@@ -300,6 +399,10 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
         )
     }
 
+    fun selectTeacherTab(tab: TeacherTab) {
+        navState.value = navState.value.copy(activeTeacherTab = tab)
+    }
+
     fun selectParentTab(tab: ParentTab) {
         navState.value = navState.value.copy(activeParentTab = tab)
     }
@@ -320,28 +423,36 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
     fun saveSettings(settings: AppSettingsEntity) {
         viewModelScope.launch {
             repository.saveSettings(settings)
-            showMessage("App settings saved")
+            showMessage("Settings saved")
         }
     }
 
     fun saveBranch(branch: BranchEntity) {
         viewModelScope.launch {
             repository.saveBranch(branch)
-            showMessage(if (branch.id == 0) "Branch added" else "Branch updated")
+            showMessage(if (branch.id == 0) "Franchise school created!" else "School updated")
+        }
+    }
+
+    fun toggleBranchStatus(branch: BranchEntity) {
+        viewModelScope.launch {
+            val next = !branch.isActive
+            repository.saveBranch(branch.copy(isActive = next))
+            showMessage("${branch.name} is now ${if (next) "Active" else "Suspended"}")
         }
     }
 
     fun deleteBranch(id: Int) {
         viewModelScope.launch {
             if (uiState.value.branches.size <= 1) {
-                showMessage("At least one branch is required")
+                showMessage("At least one franchise school is required")
                 return@launch
             }
             repository.deleteBranch(id)
             if (navState.value.selectedBranchId == id) {
                 navState.value = navState.value.copy(selectedBranchId = null)
             }
-            showMessage("Branch deleted")
+            showMessage("School removed")
         }
     }
 
@@ -399,7 +510,7 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
     fun saveTeacher(teacher: TeacherEntity) {
         viewModelScope.launch {
             repository.saveTeacher(teacher)
-            showMessage(if (teacher.id == 0) "Teacher added" else "Teacher updated")
+            showMessage(if (teacher.id == 0) "Teacher login created" else "Teacher updated")
         }
     }
 
@@ -477,7 +588,7 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
                     isResolved = false
                 )
             )
-            showMessage("$type submitted! School admin will contact you shortly.")
+            showMessage("$type submitted! School Principal will contact you shortly.")
         }
     }
 
@@ -494,7 +605,7 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
             navState.value = navState.value.copy(
                 selectedBranchId = null,
                 activeModule = null,
-                snackbarMessage = "Demo data reset to factory defaults"
+                snackbarMessage = "Franchise demo data reset to defaults"
             )
         }
     }

@@ -28,8 +28,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SupervisedUserCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,6 +40,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -62,6 +66,7 @@ import com.example.data.TeacherEntity
 import com.example.data.UserSession
 import com.example.ui.PlaySchoolUiState
 import com.example.ui.components.EmptyStateCard
+import com.example.ui.components.ExternalActions
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.PastelAmberAccent
 import com.example.ui.theme.PastelAmberBg
@@ -233,16 +238,29 @@ private fun PostActivityDialog(
     onDismiss: () -> Unit,
     onSave: (ActivityPostEntity) -> Unit
 ) {
-    val lockedBranchId = (state.session as? UserSession.BranchAdmin)?.branchId
+    val teacherSession = state.session as? UserSession.Teacher
+    val lockedBranchId = when (val s = state.session) {
+        is UserSession.Principal -> s.branchId
+        is UserSession.Teacher -> s.branchId
+        else -> null
+    }
     var branchId by remember {
         mutableIntStateOf(lockedBranchId ?: state.selectedBranchId ?: state.branches.firstOrNull()?.id ?: 1)
     }
-    val batches = state.settings.batchList().ifEmpty { listOf("Playgroup", "Nursery", "LKG", "UKG") }
-    var batch by remember { mutableStateOf(batches.first()) }
+    val batches = state.activeBatches()
+    var batch by remember { mutableStateOf(teacherSession?.assignedBatch ?: batches.first()) }
     var category by remember { mutableStateOf("Rhymes") }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var postedBy by remember { mutableStateOf(if (lockedBranchId != null) "Branch Teacher" else "Super Admin") }
+    var postedBy by remember {
+        mutableStateOf(
+            when (state.session) {
+                is UserSession.Teacher -> state.activeTeacher?.name ?: "Class Teacher"
+                is UserSession.Principal -> state.activeBranch?.principalName ?: "School Principal"
+                else -> "Franchise Admin"
+            }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -253,17 +271,19 @@ private fun PostActivityDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (lockedBranchId == null && state.branches.isNotEmpty()) {
-                    Text("Branch", style = MaterialTheme.typography.labelLarge)
+                    Text("School", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.branches.forEach { b ->
                             FilterChip(selected = branchId == b.id, onClick = { branchId = b.id }, label = { Text(b.name) })
                         }
                     }
                 }
-                Text("Batch", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    batches.forEach { b ->
-                        FilterChip(selected = batch == b, onClick = { batch = b }, label = { Text(b) })
+                if (teacherSession == null) {
+                    Text("Batch", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        batches.forEach { b ->
+                            FilterChip(selected = batch == b, onClick = { batch = b }, label = { Text(b) })
+                        }
                     }
                 }
                 Text("Category", style = MaterialTheme.typography.labelLarge)
@@ -327,6 +347,7 @@ fun TeachersScreen(
 ) {
     BackHandler(onBack = onBack)
 
+    val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTeacher by remember { mutableStateOf<TeacherEntity?>(null) }
 
@@ -341,7 +362,7 @@ fun TeachersScreen(
                     EmptyStateCard(
                         icon = Icons.Default.SupervisedUserCircle,
                         title = "No teachers assigned",
-                        subtitle = "Tap + to add teachers and assign them to batches."
+                        subtitle = "Tap + to create Teacher Login credentials and assign batches."
                     )
                 }
             } else {
@@ -384,7 +405,7 @@ fun TeachersScreen(
                                     Column {
                                         Text(teacher.name, style = MaterialTheme.typography.titleMedium)
                                         Text(
-                                            text = "${teacher.roleTitle} • ${teacher.assignedBatch}",
+                                            text = "${teacher.roleTitle} • Batch: ${teacher.assignedBatch}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -398,13 +419,51 @@ fun TeachersScreen(
                                 StatusPill(status = teacher.status)
                             }
 
+                            Surface(
+                                color = PastelSkyBg.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Default.Key, contentDescription = null, tint = PastelSkyAccent, modifier = Modifier.size(15.dp))
+                                        Text(
+                                            text = "Login: ${teacher.email} • Pass: ${teacher.password}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val shareBody = "👩‍🏫 ${state.branchName(teacher.branchId)} — Teacher Login\nName: ${teacher.name}\nBatch: ${teacher.assignedBatch}\nLogin ID: ${teacher.email}\nPassword: ${teacher.password}"
+                                            ExternalActions.shareText(context, "Teacher Login Credentials", shareBody)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Share", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(Icons.Default.Phone, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(
-                                    text = "${teacher.phone} • ${teacher.email}",
+                                    text = teacher.phone,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -474,8 +533,8 @@ private fun TeacherFormDialog(
     onDismiss: () -> Unit,
     onSave: (TeacherEntity) -> Unit
 ) {
-    val lockedBranchId = (state.session as? UserSession.BranchAdmin)?.branchId
-    val batches = state.settings.batchList().ifEmpty { listOf("Playgroup", "Nursery", "LKG", "UKG") }
+    val lockedBranchId = (state.session as? UserSession.Principal)?.branchId
+    val batches = state.activeBatches()
 
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var roleTitle by remember { mutableStateOf(initial?.roleTitle ?: "Preschool Educator") }
@@ -485,19 +544,32 @@ private fun TeacherFormDialog(
     var assignedBatch by remember { mutableStateOf(initial?.assignedBatch ?: batches.first()) }
     var phone by remember { mutableStateOf(initial?.phone ?: "") }
     var email by remember { mutableStateOf(initial?.email ?: "") }
+    var password by remember { mutableStateOf(initial?.password ?: "teach123") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add Teacher / Staff" else "Edit Teacher") },
+        title = { Text(if (initial == null) "Create Teacher Login" else "Edit Teacher") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Full Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        if (initial == null && email.isBlank()) {
+                            val slug = it.lowercase().replace(Regex("[^a-z]"), "").take(10)
+                            if (slug.length >= 3) email = "$slug@littlebloom.in"
+                        }
+                    },
+                    label = { Text("Full Name *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 OutlinedTextField(value = roleTitle, onValueChange = { roleTitle = it }, label = { Text("Role / Designation") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (lockedBranchId == null && state.branches.isNotEmpty()) {
-                    Text("Assigned Branch", style = MaterialTheme.typography.labelLarge)
+                    Text("Assigned School", style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.branches.forEach { b ->
                             FilterChip(selected = branchId == b.id, onClick = { branchId = b.id }, label = { Text(b.name) })
@@ -518,7 +590,20 @@ private fun TeacherFormDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Teacher Login ID / Email *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Teacher Password *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
@@ -532,13 +617,14 @@ private fun TeacherFormDialog(
                             assignedBatch = assignedBatch,
                             roleTitle = roleTitle.trim().ifBlank { "Teacher" },
                             phone = phone.trim().ifBlank { "9829000000" },
-                            email = email.trim().ifBlank { "staff@littlebloom.in" },
+                            email = email.trim().ifBlank { "teacher@littlebloom.in" },
+                            password = password.trim().ifBlank { "teach123" },
                             status = initial?.status ?: "PRESENT"
                         )
                     )
                 },
-                enabled = name.isNotBlank()
-            ) { Text("Save") }
+                enabled = name.isNotBlank() && email.isNotBlank() && password.isNotBlank()
+            ) { Text("Save Teacher") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )

@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 data class AppSettingsEntity(
     @PrimaryKey val id: Int = 1,
     val brandName: String = "Little Bloom Play Schools",
-    val tagline: String = "A Simple & Smart App to Manage Play School Operations",
+    val tagline: String = "Multi-School Playgroup Franchise & Membership Suite",
     val phone: String = "7230039578",
     val website: String = "",
     val currencySymbol: String = "₹",
@@ -16,28 +16,33 @@ data class AppSettingsEntity(
     val whatsappTemplateEn: String = "Namaste {parent_name} ji, this is a gentle reminder from {school_name} ({branch_name}) for {child_name}. Pending fee amount: {due_amount} | Membership renewal date: {renewal_date}. Please pay via UPI/Cash at your convenience. Thank you!",
     val whatsappTemplateHi: String = "नमस्ते {parent_name} जी, {school_name} ({branch_name}) की ओर से {child_name} के लिए एक विनम्र सूचना है। बकाया शुल्क राशि: {due_amount} | सदस्यता नवीनीकरण तिथि: {renewal_date}। कृपया सुविधानुसार शुल्क जमा करें। धन्यवाद!"
 ) {
-    fun batchList(): List<String> =
-        batchesCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-
-    fun planList(): List<MembershipPlanOption> =
-        plansEncoded.split(";").mapNotNull { entry ->
-            val parts = entry.split("|")
-            if (parts.size >= 3) {
-                MembershipPlanOption(
-                    name = parts[0].trim(),
-                    fee = parts[1].trim().toIntOrNull() ?: 1499,
-                    durationDays = parts[2].trim().toIntOrNull() ?: 30
-                )
-            } else null
-        }.ifEmpty {
-            listOf(
-                MembershipPlanOption("Monthly", 1499, 30),
-                MembershipPlanOption("Quarterly", 4200, 90),
-                MembershipPlanOption("Half-Yearly", 8000, 180),
-                MembershipPlanOption("Annual", 15000, 365)
-            )
-        }
+    fun batchList(): List<String> = parseBatches(batchesCsv)
+    fun planList(): List<MembershipPlanOption> = parsePlans(plansEncoded)
 }
+
+fun parseBatches(csv: String): List<String> =
+    csv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty {
+        listOf("Playgroup", "Nursery", "LKG", "UKG")
+    }
+
+fun parsePlans(encoded: String): List<MembershipPlanOption> =
+    encoded.split(";").mapNotNull { entry ->
+        val parts = entry.split("|")
+        if (parts.size >= 3) {
+            MembershipPlanOption(
+                name = parts[0].trim(),
+                fee = parts[1].trim().toIntOrNull() ?: 1499,
+                durationDays = parts[2].trim().toIntOrNull() ?: 30
+            )
+        } else null
+    }.ifEmpty {
+        listOf(
+            MembershipPlanOption("Monthly", 1499, 30),
+            MembershipPlanOption("Quarterly", 4200, 90),
+            MembershipPlanOption("Half-Yearly", 8000, 180),
+            MembershipPlanOption("Annual", 15000, 365)
+        )
+    }
 
 data class MembershipPlanOption(
     val name: String,
@@ -53,8 +58,16 @@ data class BranchEntity(
     val address: String,
     val phone: String,
     val principalName: String,
+    val principalEmail: String = "principal@littlebloom.in",
+    val principalPassword: String = "bloom123",
+    val franchisePlan: String = "Pro Multi-Batch",
+    val batchesCsv: String = "Playgroup,Nursery,LKG,UKG",
+    val plansEncoded: String = "Monthly|1499|30;Quarterly|4200|90;Half-Yearly|8000|180;Annual|15000|365",
     val isActive: Boolean = true
-)
+) {
+    fun batchList(): List<String> = parseBatches(batchesCsv)
+    fun planList(): List<MembershipPlanOption> = parsePlans(plansEncoded)
+}
 
 @Entity(tableName = "students")
 data class StudentEntity(
@@ -122,6 +135,7 @@ data class TeacherEntity(
     val roleTitle: String,
     val phone: String,
     val email: String,
+    val password: String = "teach123",
     val status: String // PRESENT, ON_LEAVE, HALF_DAY
 )
 
@@ -142,7 +156,7 @@ data class InquiryEntity(
 @Entity(tableName = "notices")
 data class NoticeEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
-    val branchId: Int?, // null = All Branches
+    val branchId: Int?, // null = All Schools
     val title: String,
     val message: String,
     val eventDate: String,
@@ -177,7 +191,8 @@ data class CallbackRequestEntity(
 
 sealed interface UserSession {
     data object LoggedOut : UserSession
-    data object SuperAdmin : UserSession
-    data class BranchAdmin(val branchId: Int) : UserSession
+    data object FranchiseOwner : UserSession
+    data class Principal(val branchId: Int) : UserSession
+    data class Teacher(val teacherId: Int, val branchId: Int, val assignedBatch: String) : UserSession
     data class Parent(val studentId: Int, val parentPhone: String) : UserSession
 }

@@ -64,9 +64,10 @@ fun AttendanceScreen(
     var selectedDate by remember { mutableStateOf(dateOptions.first()) }
     var selectedBatch by remember { mutableStateOf("All") }
 
-    val batches = listOf("All") + state.settings.batchList()
+    val teacherBatch = (state.session as? com.example.data.UserSession.Teacher)?.assignedBatch
+    val batches = if (teacherBatch != null) listOf(teacherBatch) else listOf("All") + state.activeBatches()
     val students = state.filteredStudents.filter {
-        selectedBatch == "All" || it.batch.equals(selectedBatch, ignoreCase = true)
+        teacherBatch != null || selectedBatch == "All" || it.batch.equals(selectedBatch, ignoreCase = true)
     }
 
     val recordMap = state.filteredAttendance

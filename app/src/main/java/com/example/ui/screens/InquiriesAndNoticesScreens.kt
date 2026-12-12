@@ -251,7 +251,7 @@ fun InquiriesScreen(
     }
 
     if (convertTarget != null) {
-        val plans = state.settings.planList()
+        val plans = state.activePlans()
         var chosenPlan by remember { mutableStateOf(plans.first()) }
         AlertDialog(
             onDismissRequest = { convertTarget = null },
@@ -288,8 +288,8 @@ private fun AddInquiryDialog(
     onDismiss: () -> Unit,
     onSave: (InquiryEntity) -> Unit
 ) {
-    val lockedBranchId = (state.session as? UserSession.BranchAdmin)?.branchId
-    val batches = state.settings.batchList().ifEmpty { listOf("Playgroup", "Nursery", "LKG", "UKG") }
+    val lockedBranchId = (state.session as? UserSession.Principal)?.branchId
+    val batches = state.activeBatches()
 
     var childName by remember { mutableStateOf("") }
     var ageYears by remember { mutableStateOf("3.0 yrs") }
@@ -563,7 +563,7 @@ private fun AddNoticeDialog(
     onDismiss: () -> Unit,
     onSave: (NoticeEntity) -> Unit
 ) {
-    val lockedBranchId = (state.session as? UserSession.BranchAdmin)?.branchId
+    val lockedBranchId = (state.session as? UserSession.Principal)?.branchId
     var branchId by remember { mutableStateOf<Int?>(lockedBranchId ?: state.selectedBranchId) }
     var category by remember { mutableStateOf("Event") }
     var title by remember { mutableStateOf("") }

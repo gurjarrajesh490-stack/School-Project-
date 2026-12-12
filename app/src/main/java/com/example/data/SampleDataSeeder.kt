@@ -8,27 +8,39 @@ object SampleDataSeeder {
         val branches = listOf(
             BranchEntity(
                 id = 1,
-                name = "Main Branch - Jaipur",
+                name = "Little Bloom - Jaipur Central",
                 cityArea = "C-Scheme, Jaipur",
                 address = "Plot 24, Ashok Marg, C-Scheme, Jaipur, RJ 302001",
                 phone = "7230039578",
-                principalName = "Mrs. Meenakshi Sharma"
+                principalName = "Mrs. Meenakshi Sharma",
+                principalEmail = "jaipur@littlebloom.in",
+                principalPassword = "bloom123",
+                franchisePlan = "Enterprise Campus",
+                isActive = true
             ),
             BranchEntity(
                 id = 2,
-                name = "Vaishali Nagar Branch",
+                name = "Little Bloom - Vaishali Nagar",
                 cityArea = "Vaishali Nagar, Jaipur",
                 address = "B-18, Amrapali Circle, Vaishali Nagar, Jaipur, RJ 302021",
                 phone = "+91 98765 43211",
-                principalName = "Mrs. Kavita Rathore"
+                principalName = "Mrs. Kavita Rathore",
+                principalEmail = "vaishali@littlebloom.in",
+                principalPassword = "bloom123",
+                franchisePlan = "Pro Multi-Batch",
+                isActive = true
             ),
             BranchEntity(
                 id = 3,
-                name = "Mansarovar Branch",
+                name = "Little Bloom - Mansarovar",
                 cityArea = "Mansarovar, Jaipur",
                 address = "42/109, Madhyam Marg, Mansarovar, Jaipur, RJ 302020",
                 phone = "+91 98765 43212",
-                principalName = "Mrs. Pooja Agarwal"
+                principalName = "Mrs. Pooja Agarwal",
+                principalEmail = "mansarovar@littlebloom.in",
+                principalPassword = "bloom123",
+                franchisePlan = "Standard Franchise",
+                isActive = true
             )
         )
         dao.insertBranches(branches)
@@ -200,11 +212,11 @@ object SampleDataSeeder {
         dao.insertActivities(activities)
 
         val teachers = listOf(
-            TeacherEntity(1, "Ms. Shalini Tiwari", 1, "Nursery", "Lead Preschool Teacher", "9829110011", "shalini@littlebloom.in", "PRESENT"),
-            TeacherEntity(2, "Ms. Nisha Jain", 1, "Playgroup", "Montessori Educator", "9829110022", "nisha@littlebloom.in", "PRESENT"),
-            TeacherEntity(3, "Ms. Ritika Sen", 2, "Nursery", "Art & Activity Coordinator", "9829110033", "ritika@littlebloom.in", "PRESENT"),
-            TeacherEntity(4, "Ms. Anjali Mathur", 2, "LKG", "Senior Kindergarten Teacher", "9829110044", "anjali@littlebloom.in", "HALF_DAY"),
-            TeacherEntity(5, "Ms. Garima Saxena", 3, "Playgroup", "Branch Coordinator & Teacher", "9829110055", "garima@littlebloom.in", "PRESENT")
+            TeacherEntity(1, "Ms. Shalini Tiwari", 1, "Nursery", "Lead Preschool Teacher", "9829110011", "shalini@littlebloom.in", "teach123", "PRESENT"),
+            TeacherEntity(2, "Ms. Nisha Jain", 1, "Playgroup", "Montessori Educator", "9829110022", "nisha@littlebloom.in", "teach123", "PRESENT"),
+            TeacherEntity(3, "Ms. Ritika Sen", 2, "Nursery", "Art & Activity Coordinator", "9829110033", "ritika@littlebloom.in", "teach123", "PRESENT"),
+            TeacherEntity(4, "Ms. Anjali Mathur", 2, "LKG", "Senior Kindergarten Teacher", "9829110044", "anjali@littlebloom.in", "teach123", "HALF_DAY"),
+            TeacherEntity(5, "Ms. Garima Saxena", 3, "Playgroup", "Branch Coordinator & Teacher", "9829110055", "garima@littlebloom.in", "teach123", "PRESENT")
         )
         dao.insertTeachers(teachers)
 

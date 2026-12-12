@@ -186,16 +186,16 @@ fun AdminTopHeader(
     onBack: (() -> Unit)? = null
 ) {
     var branchMenuOpen by remember { mutableStateOf(false) }
-    val isSuperAdmin = session is UserSession.SuperAdmin
+    val isOwner = session is UserSession.FranchiseOwner
     val effectiveBranchId = when (session) {
-        is UserSession.BranchAdmin -> session.branchId
-        is UserSession.SuperAdmin -> selectedBranchId
+        is UserSession.Principal -> session.branchId
+        is UserSession.FranchiseOwner -> selectedBranchId
         else -> null
     }
     val currentBranchLabel = if (effectiveBranchId == null) {
-        "All Branches (${branches.size})"
+        "Franchise Master Overview (${branches.size} Schools)"
     } else {
-        branches.find { it.id == effectiveBranchId }?.name ?: "Branch"
+        branches.find { it.id == effectiveBranchId }?.name ?: "Franchise School"
     }
 
     Box(
@@ -251,7 +251,7 @@ fun AdminTopHeader(
                                 shape = RoundedCornerShape(99.dp)
                             ) {
                                 Text(
-                                    text = if (isSuperAdmin) "SUPER ADMIN" else "BRANCH ADMIN",
+                                    text = if (isOwner) "FRANCHISE OWNER" else "SCHOOL PRINCIPAL",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = RoyalBlueDark,
@@ -295,7 +295,7 @@ fun AdminTopHeader(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .clickable(enabled = isSuperAdmin) { branchMenuOpen = true }
+                        .clickable(enabled = isOwner) { branchMenuOpen = true }
                         .testTag("branch_switcher_button")
                 ) {
                     Row(
@@ -311,7 +311,7 @@ fun AdminTopHeader(
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
-                                imageVector = if (isSuperAdmin) Icons.Default.Apartment else Icons.Default.Lock,
+                                imageVector = if (isOwner) Icons.Default.Apartment else Icons.Default.Lock,
                                 contentDescription = stringResource(R.string.cd_branch_switcher),
                                 tint = WarmYellow,
                                 modifier = Modifier.size(18.dp)
@@ -324,7 +324,7 @@ fun AdminTopHeader(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        if (isSuperAdmin) {
+                        if (isOwner) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
@@ -332,7 +332,7 @@ fun AdminTopHeader(
                             )
                         } else {
                             Text(
-                                text = "Assigned",
+                                text = "My School",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = WarmYellow
                             )
@@ -347,7 +347,7 @@ fun AdminTopHeader(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = "All Branches (${branches.size})",
+                                text = "Franchise Master Overview (${branches.size} Schools)",
                                 fontWeight = if (selectedBranchId == null) FontWeight.Bold else FontWeight.Normal
                             )
                         },
@@ -619,9 +619,10 @@ fun FeeReceiptDialog(
                             style = MaterialTheme.typography.labelLarge,
                             color = WarmYellow
                         )
-                        if (!branch?.address.isNullOrBlank()) {
+                        val branchAddress = branch?.address
+                        if (!branchAddress.isNullOrBlank()) {
                             Text(
-                                text = branch!!.address,
+                                text = branchAddress,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.85f)
                             )

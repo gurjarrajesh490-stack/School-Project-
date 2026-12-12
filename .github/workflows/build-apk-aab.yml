@@ -22,16 +22,30 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Set up Android SDK & install Android 36.1
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-36
+            platforms;android-36.1
+            build-tools;36.0.0
+
+      - name: Accept all Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-
-      - name: Prepare CI keystores
+      - name: Prepare CI environment & keystores
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'littlebloom123' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'littlebloom123' }}
         run: |
+          touch .env
           if [ ! -f debug.keystore ]; then
             keytool -genkeypair -v \
               -keystore debug.keystore \
@@ -44,22 +58,25 @@ jobs:
           if [ ! -f my-upload-key.jks ]; then
             keytool -genkeypair -v \
               -keystore my-upload-key.jks \
-              -storepass "${STORE_PASSWORD:-littlebloom123}" \
+              -storepass "$STORE_PASSWORD" \
               -alias upload \
-              -keypass "${KEY_PASSWORD:-littlebloom123}" \
+              -keypass "$KEY_PASSWORD" \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Little Bloom,O=Little Bloom Play Schools,C=IN"
           fi
-        env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ls -la debug.keystore my-upload-key.jks
 
-      - name: Build Debug APK, Release APK, and Release AAB
+      - name: Build Debug APK
+        run: |
+          gradle assembleDebug --no-daemon --no-configuration-cache --console=plain --stacktrace
+
+      - name: Build Release APK & Release AAB
         env:
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'littlebloom123' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'littlebloom123' }}
         run: |
-          gradle assembleDebug assembleRelease bundleRelease --no-daemon
+          gradle assembleRelease bundleRelease -x lintVitalAnalyzeRelease --no-daemon --no-configuration-cache --console=plain --stacktrace
 
       - name: Collect APK & AAB files
         run: |

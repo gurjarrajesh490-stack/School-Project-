@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -46,6 +46,7 @@ import com.example.ui.components.FeeReceiptDialog
 import com.example.ui.screens.ActivitiesScreen
 import com.example.ui.screens.AttendanceScreen
 import com.example.ui.screens.FeesScreen
+import com.example.ui.screens.FranchiseOwnerOverviewScreen
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.InquiriesScreen
 import com.example.ui.screens.LoginScreen
@@ -54,6 +55,7 @@ import com.example.ui.screens.ParentPortalScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StudentsScreen
+import com.example.ui.screens.TeacherPortalScreen
 import com.example.ui.screens.TeachersScreen
 import com.example.ui.screens.WhatsAppRemindersScreen
 import com.example.ui.theme.LittleBloomTheme
@@ -97,11 +99,31 @@ private fun LittleBloomApp(
             UserSession.LoggedOut -> {
                 LoginScreen(
                     state = state,
-                    onLoginSuperAdmin = viewModel::loginAsSuperAdmin,
-                    onLoginBranchAdmin = viewModel::loginAsBranchAdmin,
+                    onLoginFranchiseOwner = viewModel::loginAsFranchiseOwner,
+                    onLoginPrincipalCredentials = viewModel::loginAsPrincipalByCredentials,
+                    onLoginPrincipalDirect = viewModel::loginAsPrincipalDirect,
+                    onLoginTeacherCredentials = viewModel::loginAsTeacherByCredentials,
+                    onLoginTeacherDirect = viewModel::loginAsTeacherDirect,
                     onLoginParentCredentials = viewModel::loginAsParentByCredentials,
                     onLoginParentStudent = viewModel::loginAsParentStudent
                 )
+            }
+
+            is UserSession.Teacher -> {
+                Scaffold(
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    snackbarHost = { SnackbarHost(snackbarHostState) }
+                ) { _ ->
+                    TeacherPortalScreen(
+                        state = state,
+                        onSelectTab = viewModel::selectTeacherTab,
+                        onMarkAttendance = viewModel::markAttendance,
+                        onMarkAllPresent = viewModel::markAllPresent,
+                        onSaveActivity = viewModel::saveActivity,
+                        onDeleteActivity = viewModel::deleteActivity,
+                        onLogout = viewModel::logout
+                    )
+                }
             }
 
             is UserSession.Parent -> {
@@ -119,7 +141,7 @@ private fun LittleBloomApp(
                 }
             }
 
-            is UserSession.SuperAdmin, is UserSession.BranchAdmin -> {
+            is UserSession.FranchiseOwner, is UserSession.Principal -> {
                 AdminShell(
                     state = state,
                     viewModel = viewModel,
@@ -150,6 +172,7 @@ private fun AdminShell(
     snackbarHostState: SnackbarHostState
 ) {
     var preselectedFeeStudent by remember { mutableStateOf<StudentEntity?>(null) }
+    val isMasterOverview = state.session is UserSession.FranchiseOwner && state.selectedBranchId == null
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -174,7 +197,7 @@ private fun AdminShell(
                     Triple(AdminTab.HOME, stringResource(R.string.nav_home), Icons.Default.Home),
                     Triple(AdminTab.STUDENTS, stringResource(R.string.nav_students), Icons.Default.Groups),
                     Triple(AdminTab.FEES, stringResource(R.string.nav_fees), Icons.Default.AccountBalanceWallet),
-                    Triple(AdminTab.ATTENDANCE, stringResource(R.string.nav_attendance), Icons.Default.FactCheck),
+                    Triple(AdminTab.ATTENDANCE, stringResource(R.string.nav_attendance), Icons.AutoMirrored.Filled.FactCheck),
                     Triple(AdminTab.SETTINGS, stringResource(R.string.nav_settings), Icons.Default.Settings)
                 )
                 tabs.forEach { (tab, label, icon) ->
@@ -242,11 +265,23 @@ private fun AdminShell(
                 }
             } else {
                 when (state.activeAdminTab) {
-                    AdminTab.HOME -> HomeDashboardScreen(
-                        state = state,
-                        onSelectTab = viewModel::selectAdminTab,
-                        onOpenModule = viewModel::openModule
-                    )
+                    AdminTab.HOME -> {
+                        if (isMasterOverview) {
+                            FranchiseOwnerOverviewScreen(
+                                state = state,
+                                onCreateOrUpdateSchool = viewModel::saveBranch,
+                                onToggleSchoolStatus = viewModel::toggleBranchStatus,
+                                onOpenSchoolWorkspace = { schoolId -> viewModel.selectBranch(schoolId) },
+                                onFeedback = viewModel::showMessage
+                            )
+                        } else {
+                            HomeDashboardScreen(
+                                state = state,
+                                onSelectTab = viewModel::selectAdminTab,
+                                onOpenModule = viewModel::openModule
+                            )
+                        }
+                    }
 
                     AdminTab.STUDENTS -> StudentsScreen(
                         state = state,
@@ -282,6 +317,7 @@ private fun AdminShell(
                         state = state,
                         onSaveSettings = viewModel::saveSettings,
                         onSaveBranch = viewModel::saveBranch,
+                        onToggleBranchStatus = viewModel::toggleBranchStatus,
                         onDeleteBranch = viewModel::deleteBranch,
                         onResetDemoData = viewModel::resetDemoData
                     )

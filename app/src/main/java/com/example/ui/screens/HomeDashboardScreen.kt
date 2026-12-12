@@ -168,7 +168,7 @@ fun HomeDashboardScreen(
             onClick = { onOpenModule(AdminModule.NOTICES, null) }
         ),
         QuickTileSpec(
-            title = "Branch & App Settings",
+            title = "School & Franchise Settings",
             icon = Icons.Default.Settings,
             bg = PastelSlateBg,
             accent = PastelSlateAccent,
@@ -192,7 +192,7 @@ fun HomeDashboardScreen(
                     PastelKpiCard(
                         title = "Active Students",
                         value = "$activeStudents",
-                        subtitle = "${state.settings.batchList().size} Batches",
+                        subtitle = "${state.activeBatches().size} Batches",
                         icon = Icons.Default.Groups,
                         bgColor = PastelSkyBg,
                         accentColor = PastelSkyAccent,

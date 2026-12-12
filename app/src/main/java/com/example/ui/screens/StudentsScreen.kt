@@ -86,7 +86,7 @@ fun StudentsScreen(
     var editingStudent by remember { mutableStateOf<StudentEntity?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    val batches = listOf("All") + state.settings.batchList()
+    val batches = listOf("All") + state.activeBatches()
     val filtered = state.filteredStudents.filter { student ->
         val matchesQuery = searchQuery.isBlank() ||
             student.name.contains(searchQuery, ignoreCase = true) ||
@@ -379,9 +379,9 @@ private fun StudentFormDialog(
     onDismiss: () -> Unit,
     onSave: (StudentEntity) -> Unit
 ) {
-    val plans = state.settings.planList()
-    val batches = state.settings.batchList().ifEmpty { listOf("Playgroup", "Nursery", "LKG", "UKG") }
-    val lockedBranchId = (state.session as? UserSession.BranchAdmin)?.branchId
+    val plans = state.activePlans()
+    val batches = state.activeBatches()
+    val lockedBranchId = (state.session as? UserSession.Principal)?.branchId
     val defaultBranchId = initial?.branchId
         ?: lockedBranchId
         ?: state.selectedBranchId

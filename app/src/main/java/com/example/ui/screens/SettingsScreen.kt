@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.RestartAlt
@@ -48,6 +50,8 @@ import com.example.data.BranchEntity
 import com.example.data.UserSession
 import com.example.ui.PlaySchoolUiState
 import com.example.ui.components.ContactFooter
+import com.example.ui.components.StatusPill
+import com.example.ui.theme.PastelMintAccent
 import com.example.ui.theme.PastelRoseAccent
 import com.example.ui.theme.RoyalBlue
 
@@ -56,28 +60,38 @@ fun SettingsScreen(
     state: PlaySchoolUiState,
     onSaveSettings: (AppSettingsEntity) -> Unit,
     onSaveBranch: (BranchEntity) -> Unit,
+    onToggleBranchStatus: (BranchEntity) -> Unit,
     onDeleteBranch: (Int) -> Unit,
     onResetDemoData: () -> Unit
 ) {
-    val isSuperAdmin = state.session is UserSession.SuperAdmin
+    val isOwner = state.session is UserSession.FranchiseOwner
+    val currentSchool = state.activeBranch
 
     var brandName by remember(state.settings) { mutableStateOf(state.settings.brandName) }
     var tagline by remember(state.settings) { mutableStateOf(state.settings.tagline) }
     var phone by remember(state.settings) { mutableStateOf(state.settings.phone) }
-    var website by remember(state.settings) { mutableStateOf(state.settings.website) }
-    var batchesCsv by remember(state.settings) { mutableStateOf(state.settings.batchesCsv) }
 
-    val existingPlans = state.settings.planList()
-    var monthlyFee by remember(state.settings) { mutableStateOf((existingPlans.getOrNull(0)?.fee ?: 1499).toString()) }
-    var quarterlyFee by remember(state.settings) { mutableStateOf((existingPlans.getOrNull(1)?.fee ?: 4200).toString()) }
-    var halfYearlyFee by remember(state.settings) { mutableStateOf((existingPlans.getOrNull(2)?.fee ?: 8000).toString()) }
-    var annualFee by remember(state.settings) { mutableStateOf((existingPlans.getOrNull(3)?.fee ?: 15000).toString()) }
+    // School-specific or global batches & fee plans
+    var batchesCsv by remember(state.settings, currentSchool) {
+        mutableStateOf(currentSchool?.batchesCsv ?: state.settings.batchesCsv)
+    }
+    val existingPlans = currentSchool?.planList() ?: state.settings.planList()
+    var monthlyFee by remember(state.settings, currentSchool) { mutableStateOf((existingPlans.getOrNull(0)?.fee ?: 1499).toString()) }
+    var quarterlyFee by remember(state.settings, currentSchool) { mutableStateOf((existingPlans.getOrNull(1)?.fee ?: 4200).toString()) }
+    var halfYearlyFee by remember(state.settings, currentSchool) { mutableStateOf((existingPlans.getOrNull(2)?.fee ?: 8000).toString()) }
+    var annualFee by remember(state.settings, currentSchool) { mutableStateOf((existingPlans.getOrNull(3)?.fee ?: 15000).toString()) }
+
+    // Principal school profile fields
+    var schoolName by remember(currentSchool) { mutableStateOf(currentSchool?.name ?: "") }
+    var schoolArea by remember(currentSchool) { mutableStateOf(currentSchool?.cityArea ?: "") }
+    var schoolAddress by remember(currentSchool) { mutableStateOf(currentSchool?.address ?: "") }
+    var schoolPhone by remember(currentSchool) { mutableStateOf(currentSchool?.phone ?: "") }
 
     var templateEn by remember(state.settings) { mutableStateOf(state.settings.whatsappTemplateEn) }
     var templateHi by remember(state.settings) { mutableStateOf(state.settings.whatsappTemplateHi) }
 
-    var editingBranch by remember { mutableStateOf<BranchEntity?>(null) }
-    var showAddBranch by remember { mutableStateOf(false) }
+    var editingSchool by remember { mutableStateOf<BranchEntity?>(null) }
+    var showAddSchool by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -85,86 +99,98 @@ fun SettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Brand & Identity Customization
-        item {
-            SettingsCard(title = "School Identity & Contact Info") {
-                OutlinedTextField(
-                    value = brandName,
-                    onValueChange = { brandName = it },
-                    label = { Text("Organization / Brand Name") },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("settings_brand_name")
-                )
-                OutlinedTextField(
-                    value = tagline,
-                    onValueChange = { tagline = it },
-                    label = { Text("App Tagline") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = it },
-                    label = { Text("Contact Phone") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        if (isOwner) {
+            // Franchise Brand Identity
+            item {
+                SettingsCard(title = "Franchise Brand Identity") {
+                    OutlinedTextField(
+                        value = brandName,
+                        onValueChange = { brandName = it },
+                        label = { Text("Franchise Brand Name") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_brand_name")
+                    )
+                    OutlinedTextField(
+                        value = tagline,
+                        onValueChange = { tagline = it },
+                        label = { Text("App Tagline") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = phone,
+                        onValueChange = { phone = it },
+                        label = { Text("Support Mobile Number") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
-        }
 
-        // 2. Multi-Branch Setup
-        item {
-            SettingsCard(
-                title = "Branches (${state.branches.size})",
-                action = if (isSuperAdmin) {
-                    {
+            // Franchise Schools Control List
+            item {
+                SettingsCard(
+                    title = "Franchise Schools (${state.branches.size})",
+                    action = {
                         FilledTonalButton(
-                            onClick = { showAddBranch = true },
+                            onClick = { showAddSchool = true },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier.testTag("add_branch_button")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add Branch", style = MaterialTheme.typography.labelMedium)
+                            Text("New School", style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                } else null
-            ) {
-                state.branches.forEach { branch ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                ) {
+                    state.branches.forEach { school ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(branch.name, style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    text = "${branch.cityArea} • ${branch.phone}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "Head: ${branch.principalName}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            if (isSuperAdmin) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(school.name, style = MaterialTheme.typography.titleSmall)
+                                        StatusPill(status = if (school.isActive) "ACTIVE" else "DUE")
+                                    }
+                                    Text(
+                                        text = "${school.cityArea} • ${school.franchisePlan}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "Login: ${school.principalEmail} • Pass: ${school.principalPassword}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                                 Row {
-                                    IconButton(onClick = { editingBranch = branch }, modifier = Modifier.size(38.dp)) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Edit branch", modifier = Modifier.size(18.dp))
+                                    IconButton(onClick = { onToggleBranchStatus(school) }, modifier = Modifier.size(36.dp)) {
+                                        Icon(
+                                            imageVector = if (school.isActive) Icons.Default.Block else Icons.Default.CheckCircle,
+                                            contentDescription = if (school.isActive) "Suspend school" else "Activate school",
+                                            tint = if (school.isActive) PastelRoseAccent else PastelMintAccent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    IconButton(onClick = { editingSchool = school }, modifier = Modifier.size(36.dp)) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit school", modifier = Modifier.size(18.dp))
                                     }
                                     if (state.branches.size > 1) {
-                                        IconButton(onClick = { onDeleteBranch(branch.id) }, modifier = Modifier.size(38.dp)) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Delete branch", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                        IconButton(onClick = { onDeleteBranch(school.id) }, modifier = Modifier.size(36.dp)) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Delete school", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }
@@ -173,11 +199,46 @@ fun SettingsScreen(
                     }
                 }
             }
+        } else if (currentSchool != null) {
+            // School Principal's Own School Settings
+            item {
+                SettingsCard(title = "My School Details (${currentSchool.franchisePlan})") {
+                    OutlinedTextField(
+                        value = schoolName,
+                        onValueChange = { schoolName = it },
+                        label = { Text("School Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = schoolArea,
+                        onValueChange = { schoolArea = it },
+                        label = { Text("City / Area") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = schoolAddress,
+                        onValueChange = { schoolAddress = it },
+                        label = { Text("Campus Address (Printed on Receipts)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = schoolPhone,
+                        onValueChange = { schoolPhone = it },
+                        label = { Text("School Contact Phone") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
         }
 
-        // 3. Batches & Membership Fee Plans
+        // Batches & Membership Fee Plans
         item {
-            SettingsCard(title = "Class Batches & Fee Plans (₹)") {
+            SettingsCard(
+                title = if (currentSchool != null && !isOwner) "My School Batches & Fee Plans (₹)" else "Default Batches & Fee Plans (₹)"
+            ) {
                 OutlinedTextField(
                     value = batchesCsv,
                     onValueChange = { batchesCsv = it },
@@ -224,7 +285,7 @@ fun SettingsScreen(
             }
         }
 
-        // 4. WhatsApp Templates
+        // WhatsApp Templates
         item {
             SettingsCard(title = "WhatsApp Reminder Templates") {
                 Text(
@@ -249,7 +310,7 @@ fun SettingsScreen(
             }
         }
 
-        // Save + Reset Buttons
+        // Save + Reset
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
@@ -260,18 +321,46 @@ fun SettingsScreen(
                             "Half-Yearly|${halfYearlyFee.toIntOrNull() ?: 8000}|180",
                             "Annual|${annualFee.toIntOrNull() ?: 15000}|365"
                         ).joinToString(";")
-                        onSaveSettings(
-                            state.settings.copy(
-                                brandName = brandName.trim().ifBlank { "Little Bloom Play Schools" },
-                                tagline = tagline.trim(),
-                                phone = phone.trim(),
-                                website = website.trim(),
-                                batchesCsv = batchesCsv.trim().ifBlank { "Playgroup,Nursery,LKG,UKG" },
-                                plansEncoded = encodedPlans,
-                                whatsappTemplateEn = templateEn.trim(),
-                                whatsappTemplateHi = templateHi.trim()
+                        val cleanBatches = batchesCsv.trim().ifBlank { "Playgroup,Nursery,LKG,UKG" }
+
+                        if (!isOwner && currentSchool != null) {
+                            onSaveBranch(
+                                currentSchool.copy(
+                                    name = schoolName.trim().ifBlank { currentSchool.name },
+                                    cityArea = schoolArea.trim(),
+                                    address = schoolAddress.trim(),
+                                    phone = schoolPhone.trim(),
+                                    batchesCsv = cleanBatches,
+                                    plansEncoded = encodedPlans
+                                )
                             )
-                        )
+                            onSaveSettings(
+                                state.settings.copy(
+                                    whatsappTemplateEn = templateEn.trim(),
+                                    whatsappTemplateHi = templateHi.trim()
+                                )
+                            )
+                        } else {
+                            onSaveSettings(
+                                state.settings.copy(
+                                    brandName = brandName.trim().ifBlank { "Little Bloom Play Schools" },
+                                    tagline = tagline.trim(),
+                                    phone = phone.trim().ifBlank { "7230039578" },
+                                    batchesCsv = cleanBatches,
+                                    plansEncoded = encodedPlans,
+                                    whatsappTemplateEn = templateEn.trim(),
+                                    whatsappTemplateHi = templateHi.trim()
+                                )
+                            )
+                            if (currentSchool != null) {
+                                onSaveBranch(
+                                    currentSchool.copy(
+                                        batchesCsv = cleanBatches,
+                                        plansEncoded = encodedPlans
+                                    )
+                                )
+                            }
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
                     shape = RoundedCornerShape(14.dp),
@@ -281,20 +370,22 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Save Customization & Settings")
+                    Text("Save Settings")
                 }
 
-                OutlinedButton(
-                    onClick = { confirmReset = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelRoseAccent),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("reset_demo_data_button")
-                ) {
-                    Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Reset Demo Data")
+                if (isOwner) {
+                    OutlinedButton(
+                        onClick = { confirmReset = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelRoseAccent),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reset_demo_data_button")
+                    ) {
+                        Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Reset Demo Data")
+                    }
                 }
             }
         }
@@ -302,14 +393,14 @@ fun SettingsScreen(
         item { ContactFooter(settings = state.settings) }
     }
 
-    if (showAddBranch || editingBranch != null) {
-        BranchFormDialog(
-            initial = editingBranch,
-            onDismiss = { showAddBranch = false; editingBranch = null },
+    if (showAddSchool || editingSchool != null) {
+        FranchiseSchoolDialog(
+            initial = editingSchool,
+            onDismiss = { showAddSchool = false; editingSchool = null },
             onSave = {
                 onSaveBranch(it)
-                showAddBranch = false
-                editingBranch = null
+                showAddSchool = false
+                editingSchool = null
             }
         )
     }
@@ -317,8 +408,8 @@ fun SettingsScreen(
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            title = { Text("Reset Demo Data?") },
-            text = { Text("This restores the default 3 Jaipur branches, 12 sample students, teachers, receipts, attendance, inquiries, and branding.") },
+            title = { Text("Reset Franchise Demo Data?") },
+            text = { Text("This restores the default 3 playgroup franchise schools, Principal & Teacher logins, 12 students, receipts, attendance, inquiries, and branding.") },
             confirmButton = {
                 Button(
                     onClick = { onResetDemoData(); confirmReset = false },
@@ -359,49 +450,4 @@ private fun SettingsCard(
             content()
         }
     }
-}
-
-@Composable
-private fun BranchFormDialog(
-    initial: BranchEntity?,
-    onDismiss: () -> Unit,
-    onSave: (BranchEntity) -> Unit
-) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var cityArea by remember { mutableStateOf(initial?.cityArea ?: "") }
-    var address by remember { mutableStateOf(initial?.address ?: "") }
-    var phone by remember { mutableStateOf(initial?.phone ?: "+91 ") }
-    var principal by remember { mutableStateOf(initial?.principalName ?: "") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add New Branch" else "Edit Branch") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Branch Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = cityArea, onValueChange = { cityArea = it }, label = { Text("Area / City") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Full Address (for Receipts)") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("Branch Phone") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = principal, onValueChange = { principal = it }, label = { Text("Branch Head / Principal") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        BranchEntity(
-                            id = initial?.id ?: 0,
-                            name = name.trim(),
-                            cityArea = cityArea.trim().ifBlank { "Jaipur" },
-                            address = address.trim().ifBlank { cityArea.trim() },
-                            phone = phone.trim(),
-                            principalName = principal.trim().ifBlank { "Branch Coordinator" }
-                        )
-                    )
-                },
-                enabled = name.isNotBlank()
-            ) { Text("Save Branch") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
 }

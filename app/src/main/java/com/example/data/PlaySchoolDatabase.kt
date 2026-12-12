@@ -19,7 +19,7 @@ import androidx.room.RoomDatabase
         ReminderLogEntity::class,
         CallbackRequestEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class PlaySchoolDatabase : RoomDatabase() {

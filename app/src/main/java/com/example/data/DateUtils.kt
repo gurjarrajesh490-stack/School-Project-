@@ -57,7 +57,7 @@ object DateUtils {
     }
 
     fun formatInr(amount: Int, symbol: String = "₹"): String {
-        val formatter = NumberFormat.getNumberInstance(Locale("en", "IN"))
+        val formatter = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-IN"))
         return "$symbol${formatter.format(amount)}"
     }
 
