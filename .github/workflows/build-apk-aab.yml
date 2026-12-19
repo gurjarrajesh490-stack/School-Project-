@@ -51,8 +51,22 @@ jobs:
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'littlebloom123' }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'littlebloom123' }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           touch .env
+          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "Restoring app/google-services.json from GitHub Secret GOOGLE_SERVICES_JSON..."
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          fi
+          echo "=== FIREBASE CONFIG CHECK ==="
+          ls -la app/google-services.json app/src/main/res/values/firebase_applet_config.xml || true
+          if [ -f app/google-services.json ]; then
+            grep -E "project_id|package_name|certificate_hash" app/google-services.json || true
+          else
+            echo "ERROR: app/google-services.json is MISSING in this GitHub repository!"
+            echo "Upload app/google-services.json (from Firebase Console -> school-52795 -> com.aistudio.littlebloom.school) OR add GitHub Secret GOOGLE_SERVICES_JSON."
+            exit 1
+          fi
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             echo "Decoding project debug.keystore.base64 so SHA-1 matches Firebase Google Sign-In..."
             base64 -d debug.keystore.base64 > debug.keystore
@@ -83,8 +97,10 @@ jobs:
         run: |
           set -o pipefail
           gradle assembleDebug --no-daemon --no-configuration-cache --console=plain 2>&1 | tee /tmp/build_debug.log || {
-            echo "=== FAILURE SUMMARY ==="
-            grep -iE "FAILURE:|What went wrong:|> |e: |error:|No matching client|not found|Exception:" /tmp/build_debug.log | tail -n 60 || true
+            echo "=== EXACT KOTLIN / GRADLE ERRORS ==="
+            grep -E "^e: |Unresolved reference|No matching client|FAILURE:|What went wrong:" /tmp/build_debug.log | head -n 40 || true
+            echo "=== GOOGLE SERVICES GENERATED STRINGS ==="
+            cat app/build/generated/res/processDebugGoogleServices/values/values.xml 2>/dev/null || echo "MISSING generated values.xml"
             exit 1
           }
 
