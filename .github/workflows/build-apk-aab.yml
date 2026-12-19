@@ -37,8 +37,8 @@ jobs:
           fi
           echo "Using sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;36.0.0" "platforms;android-36" || true
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36.1" || true
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-36.1" || "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=1 "platforms;android-36.1" || true
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
           ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools"
 
@@ -53,7 +53,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'littlebloom123' }}
         run: |
           touch .env
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            echo "Decoding project debug.keystore.base64 so SHA-1 matches Firebase Google Sign-In..."
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
           if [ ! -f debug.keystore ]; then
+            echo "WARNING: debug.keystore.base64 not found, generating temporary debug.keystore"
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -71,11 +76,17 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Little Bloom,O=Little Bloom Play Schools,C=IN"
           fi
+          keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android -keypass android | grep -E "SHA1:|SHA256:" || true
           ls -la debug.keystore my-upload-key.jks
 
       - name: Build Debug APK
         run: |
-          gradle assembleDebug --no-daemon --no-configuration-cache --console=plain --stacktrace
+          set -o pipefail
+          gradle assembleDebug --no-daemon --no-configuration-cache --console=plain 2>&1 | tee /tmp/build_debug.log || {
+            echo "=== FAILURE SUMMARY ==="
+            grep -iE "FAILURE:|What went wrong:|> |e: |error:|No matching client|not found|Exception:" /tmp/build_debug.log | tail -n 60 || true
+            exit 1
+          }
 
       - name: Build Release APK & Release AAB
         env:
