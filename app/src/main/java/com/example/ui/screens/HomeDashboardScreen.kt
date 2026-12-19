@@ -20,15 +20,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.FactCheck
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonAddAlt1
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SupervisedUserCircle
@@ -99,10 +102,13 @@ fun HomeDashboardScreen(
     val openCallbacks = state.filteredCallbacks.count { !it.isResolved }
     val urgentStudents = state.filteredStudents.filter { it.dueAmount > 0 || it.status == "EXPIRING_SOON" }.take(3)
 
+    val birthdayBadge = state.upcomingBirthdays().count { it.second <= 7 }
+    val pendingUpiBadge = state.pendingUpiCount()
+
     val quickTiles = listOf(
         QuickTileSpec(
             title = "Digital Attendance",
-            icon = Icons.Default.FactCheck,
+            icon = Icons.AutoMirrored.Filled.FactCheck,
             bg = PastelSkyBg,
             accent = PastelSkyAccent,
             testTag = "tile_attendance",
@@ -114,7 +120,16 @@ fun HomeDashboardScreen(
             bg = PastelMintBg,
             accent = PastelMintAccent,
             testTag = "tile_fees",
+            badgeCount = pendingUpiBadge,
             onClick = { onSelectTab(AdminTab.FEES) }
+        ),
+        QuickTileSpec(
+            title = "Daily Care & Safety",
+            icon = Icons.Default.ChildCare,
+            bg = PastelTealBg,
+            accent = PastelTealAccent,
+            testTag = "tile_daily_care",
+            onClick = { onOpenModule(AdminModule.DAILY_CARE, null) }
         ),
         QuickTileSpec(
             title = "Activities & Learning",
@@ -140,6 +155,23 @@ fun HomeDashboardScreen(
             testTag = "tile_inquiries",
             badgeCount = state.filteredInquiries.count { it.status == "NEW" },
             onClick = { onOpenModule(AdminModule.INQUIRIES, null) }
+        ),
+        QuickTileSpec(
+            title = "Expenses & Salary",
+            icon = Icons.Default.Payments,
+            bg = PastelRoseBg,
+            accent = PastelRoseAccent,
+            testTag = "tile_expenses",
+            onClick = { onOpenModule(AdminModule.EXPENSES, null) }
+        ),
+        QuickTileSpec(
+            title = "Birthdays & Wishes",
+            icon = Icons.Default.Cake,
+            bg = PastelAmberBg,
+            accent = PastelAmberAccent,
+            testTag = "tile_birthdays",
+            badgeCount = birthdayBadge,
+            onClick = { onOpenModule(AdminModule.BIRTHDAYS, null) }
         ),
         QuickTileSpec(
             title = "Reports & Insights",
@@ -168,7 +200,7 @@ fun HomeDashboardScreen(
             onClick = { onOpenModule(AdminModule.NOTICES, null) }
         ),
         QuickTileSpec(
-            title = "School & Franchise Settings",
+            title = "School & Settings",
             icon = Icons.Default.Settings,
             bg = PastelSlateBg,
             accent = PastelSlateAccent,

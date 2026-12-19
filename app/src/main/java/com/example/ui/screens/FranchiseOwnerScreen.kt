@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
@@ -70,6 +71,8 @@ import com.example.ui.components.ContactFooter
 import com.example.ui.components.ExternalActions
 import com.example.ui.components.PastelKpiCard
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.PastelAmberAccent
+import com.example.ui.theme.PastelAmberBg
 import com.example.ui.theme.PastelLavenderAccent
 import com.example.ui.theme.PastelLavenderBg
 import com.example.ui.theme.PastelMintAccent
@@ -89,6 +92,7 @@ fun FranchiseOwnerOverviewScreen(
     state: PlaySchoolUiState,
     onCreateOrUpdateSchool: (BranchEntity) -> Unit,
     onToggleSchoolStatus: (BranchEntity) -> Unit,
+    onRenewSchool: (BranchEntity, Int) -> Unit = { _, _ -> },
     onOpenSchoolWorkspace: (Int) -> Unit,
     onFeedback: (String) -> Unit
 ) {
@@ -268,6 +272,82 @@ fun FranchiseOwnerOverviewScreen(
                             )
                         }
 
+                        // Franchise Royalty & Subscription Tracker
+                        Surface(
+                            color = when (school.royaltyStatus.uppercase()) {
+                                "DUE" -> PastelRoseBg.copy(alpha = 0.7f)
+                                "EXPIRING_SOON" -> PastelAmberBg.copy(alpha = 0.8f)
+                                else -> PastelMintBg.copy(alpha = 0.65f)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Royalty: ${DateUtils.formatInr(school.franchiseFee, state.settings.currencySymbol)}/mo",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = Color(0xFF0F172A)
+                                        )
+                                        Text(
+                                            text = "Valid till: ${DateUtils.formatDisplay(school.franchiseExpiryDate)} • UPI: ${school.upiId}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF334155)
+                                        )
+                                    }
+                                    StatusPill(status = school.royaltyStatus)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(
+                                        onClick = { onRenewSchool(school, 30) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.weight(1f).testTag("renew_30_${school.id}")
+                                    ) {
+                                        Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text("+30d", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onRenewSchool(school, 365) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.weight(1f).testTag("renew_365_${school.id}")
+                                    ) {
+                                        Icon(Icons.Default.Autorenew, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text("+1 Yr", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    FilledTonalButton(
+                                        onClick = {
+                                            val reminder = "Namaste ${school.principalName} ji, your ${state.settings.brandName} franchise royalty (${DateUtils.formatInr(school.franchiseFee, state.settings.currencySymbol)}) for ${school.name} is due/renewal on ${DateUtils.formatDisplay(school.franchiseExpiryDate)}. Please renew to keep school access active. Support: ${state.settings.phone}"
+                                            val ok = ExternalActions.openWhatsApp(context, school.phone, reminder)
+                                            if (!ok) {
+                                                ExternalActions.copyToClipboard(context, "Royalty Reminder", reminder)
+                                                onFeedback("WhatsApp unavailable — royalty reminder copied!")
+                                            }
+                                        },
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = WhatsAppSoft,
+                                            contentColor = WhatsAppGreen
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.weight(1.2f)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text("Remind", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+
                         // Principal Login Credentials Box
                         Surface(
                             color = PastelSkyBg.copy(alpha = 0.55f),
@@ -421,6 +501,10 @@ fun FranchiseSchoolDialog(
     var principalName by remember { mutableStateOf(initial?.principalName ?: "") }
     var phone by remember { mutableStateOf(initial?.phone ?: "") }
     var franchisePlan by remember { mutableStateOf(initial?.franchisePlan ?: "Pro Multi-Batch") }
+    var franchiseFeeText by remember { mutableStateOf((initial?.franchiseFee ?: 2500).toString()) }
+    var franchiseExpiryDate by remember { mutableStateOf(initial?.franchiseExpiryDate ?: DateUtils.offsetDaysIso(30)) }
+    var royaltyStatus by remember { mutableStateOf(initial?.royaltyStatus ?: "PAID") }
+    var upiId by remember { mutableStateOf(initial?.upiId ?: "littlebloom@upi") }
     var isActive by remember { mutableStateOf(initial?.isActive ?: true) }
     var principalEmail by remember {
         mutableStateOf(initial?.principalEmail ?: "school${(100..999).random()}@littlebloom.in")
@@ -507,6 +591,41 @@ fun FranchiseSchoolDialog(
                     )
                 }
 
+                Text("Royalty & School UPI", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = franchiseFeeText,
+                        onValueChange = { franchiseFeeText = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Royalty ₹/mo") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = franchiseExpiryDate,
+                        onValueChange = { franchiseExpiryDate = it },
+                        label = { Text("Expiry Date") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1.2f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("PAID", "EXPIRING_SOON", "DUE").forEach { st ->
+                        FilterChip(
+                            selected = royaltyStatus == st,
+                            onClick = { royaltyStatus = st },
+                            label = { Text(st.replace("_", " ")) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = upiId,
+                    onValueChange = { upiId = it },
+                    label = { Text("School UPI ID (for Parent QR Pay)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 Text("Principal Login Credentials", style = MaterialTheme.typography.labelLarge)
                 OutlinedTextField(
                     value = principalEmail,
@@ -538,6 +657,10 @@ fun FranchiseSchoolDialog(
                             principalEmail = principalEmail.trim(),
                             principalPassword = principalPassword.trim().ifBlank { "bloom123" },
                             franchisePlan = franchisePlan,
+                            franchiseFee = franchiseFeeText.toIntOrNull() ?: 2500,
+                            franchiseExpiryDate = franchiseExpiryDate.trim().ifBlank { DateUtils.offsetDaysIso(30) },
+                            royaltyStatus = royaltyStatus,
+                            upiId = upiId.trim().ifBlank { "littlebloom@upi" },
                             batchesCsv = initial?.batchesCsv ?: "Playgroup,Nursery,LKG,UKG",
                             plansEncoded = initial?.plansEncoded
                                 ?: "Monthly|1499|30;Quarterly|4200|90;Half-Yearly|8000|180;Annual|15000|365",

@@ -3,7 +3,10 @@ package com.example.data
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class PlaySchoolRepository(private val dao: PlaySchoolDao) {
+class PlaySchoolRepository(
+    private val dao: PlaySchoolDao,
+    val cloudSync: FirestoreCloudSync? = null
+) {
 
     val settings: Flow<AppSettingsEntity> = dao.observeSettings().map { it ?: AppSettingsEntity() }
     val branches: Flow<List<BranchEntity>> = dao.observeBranches()
@@ -16,6 +19,9 @@ class PlaySchoolRepository(private val dao: PlaySchoolDao) {
     val notices: Flow<List<NoticeEntity>> = dao.observeNotices()
     val reminderLogs: Flow<List<ReminderLogEntity>> = dao.observeReminderLogs()
     val callbackRequests: Flow<List<CallbackRequestEntity>> = dao.observeCallbackRequests()
+    val dailyCareLogs: Flow<List<DailyCareLogEntity>> = dao.observeDailyCareLogs()
+    val expenses: Flow<List<ExpenseEntity>> = dao.observeExpenses()
+    val upiRequests: Flow<List<UpiPaymentRequestEntity>> = dao.observeUpiRequests()
 
     suspend fun ensureSeeded() {
         if (dao.getBranchCount() == 0) {
@@ -23,17 +29,20 @@ class PlaySchoolRepository(private val dao: PlaySchoolDao) {
         } else {
             val existing = dao.getSettingsOnce()
             if (existing != null && (existing.phone == "+91 98765 43210" || existing.website == "littlebloom.in")) {
-                dao.upsertSettings(
-                    existing.copy(
-                        phone = if (existing.phone == "+91 98765 43210") "7230039578" else existing.phone,
-                        website = ""
-                    )
+                val updated = existing.copy(
+                    phone = if (existing.phone == "+91 98765 43210") "7230039578" else existing.phone,
+                    website = ""
                 )
+                dao.upsertSettings(updated)
+                cloudSync?.upsertSettings(updated)
             }
         }
     }
 
-    suspend fun resetDemoData() {
+    suspend fun resetDemoData(): Result<Unit> {
+        dao.clearDailyCareLogs()
+        dao.clearExpenses()
+        dao.clearUpiRequests()
         dao.clearCallbackRequests()
         dao.clearReminderLogs()
         dao.clearNotices()
@@ -46,21 +55,46 @@ class PlaySchoolRepository(private val dao: PlaySchoolDao) {
         dao.clearBranches()
         dao.clearSettings()
         SampleDataSeeder.seed(dao)
+        return cloudSync?.replaceCloudWithCurrentLocal() ?: Result.success(Unit)
     }
 
-    suspend fun saveSettings(settings: AppSettingsEntity) = dao.upsertSettings(settings)
-
-    suspend fun saveBranch(branch: BranchEntity) {
-        if (branch.id == 0) dao.insertBranch(branch) else dao.updateBranch(branch)
+    suspend fun saveSettings(settings: AppSettingsEntity): Result<Unit> {
+        val clean = settings.copy(website = "")
+        dao.upsertSettings(clean)
+        return cloudSync?.upsertSettings(clean) ?: Result.success(Unit)
     }
 
-    suspend fun deleteBranch(id: Int) = dao.deleteBranch(id)
-
-    suspend fun saveStudent(student: StudentEntity) {
-        if (student.id == 0) dao.insertStudent(student) else dao.updateStudent(student)
+    suspend fun saveBranch(branch: BranchEntity): Result<Unit> {
+        val saved = if (branch.id == 0) {
+            val newId = dao.insertBranch(branch).toInt()
+            branch.copy(id = newId)
+        } else {
+            dao.updateBranch(branch)
+            branch
+        }
+        return cloudSync?.upsertBranch(saved) ?: Result.success(Unit)
     }
 
-    suspend fun deleteStudent(id: Int) = dao.deleteStudent(id)
+    suspend fun deleteBranch(id: Int): Result<Unit> {
+        dao.deleteBranch(id)
+        return cloudSync?.deleteDoc("branches", id.toString()) ?: Result.success(Unit)
+    }
+
+    suspend fun saveStudent(student: StudentEntity): Result<Unit> {
+        val saved = if (student.id == 0) {
+            val newId = dao.insertStudent(student).toInt()
+            student.copy(id = newId)
+        } else {
+            dao.updateStudent(student)
+            student
+        }
+        return cloudSync?.upsertStudent(saved) ?: Result.success(Unit)
+    }
+
+    suspend fun deleteStudent(id: Int): Result<Unit> {
+        dao.deleteStudent(id)
+        return cloudSync?.deleteDoc("students", id.toString()) ?: Result.success(Unit)
+    }
 
     suspend fun recordPayment(
         student: StudentEntity,
@@ -74,7 +108,10 @@ class PlaySchoolRepository(private val dao: PlaySchoolDao) {
             student.status == "EXPIRING_SOON" -> "EXPIRING_SOON"
             else -> "ACTIVE"
         }
-        dao.updateStudent(student.copy(paidAmount = newPaid, status = newStatus))
+        val updatedStudent = student.copy(paidAmount = newPaid, status = newStatus)
+        dao.updateStudent(updatedStudent)
+        cloudSync?.upsertStudent(updatedStudent)
+
         val receiptNo = "LB-${DateUtils.todayIso().take(4)}-${(1000..9999).random()}"
         val payment = FeePaymentEntity(
             receiptNo = receiptNo,
@@ -88,20 +125,22 @@ class PlaySchoolRepository(private val dao: PlaySchoolDao) {
             remarks = remarks.ifBlank { "${student.membershipPlan} Fee Payment" }
         )
         val insertedId = dao.insertPayment(payment).toInt()
-        return payment.copy(id = insertedId)
+        val saved = payment.copy(id = insertedId)
+        cloudSync?.upsertPayment(saved)
+        return saved
     }
 
-    suspend fun markAttendance(student: StudentEntity, date: String, status: String) {
-        dao.upsertAttendance(
-            AttendanceEntity(
-                id = "${student.id}_$date",
-                studentId = student.id,
-                branchId = student.branchId,
-                batch = student.batch,
-                date = date,
-                status = status
-            )
+    suspend fun markAttendance(student: StudentEntity, date: String, status: String): Result<Unit> {
+        val record = AttendanceEntity(
+            id = "${student.id}_$date",
+            studentId = student.id,
+            branchId = student.branchId,
+            batch = student.batch,
+            date = date,
+            status = status
         )
+        dao.upsertAttendance(record)
+        return cloudSync?.upsertAttendance(record) ?: Result.success(Unit)
     }
 
     suspend fun markAllPresent(students: List<StudentEntity>, date: String) {
@@ -116,22 +155,50 @@ class PlaySchoolRepository(private val dao: PlaySchoolDao) {
             )
         }
         dao.upsertAttendanceList(records)
+        cloudSync?.let { sync -> records.forEach { sync.upsertAttendance(it) } }
     }
 
-    suspend fun saveActivity(activity: ActivityPostEntity) = dao.insertActivity(activity)
-    suspend fun deleteActivity(id: Int) = dao.deleteActivity(id)
-
-    suspend fun saveTeacher(teacher: TeacherEntity) {
-        if (teacher.id == 0) dao.insertTeacher(teacher) else dao.updateTeacher(teacher)
+    suspend fun saveActivity(activity: ActivityPostEntity): Result<Unit> {
+        val newId = dao.insertActivity(activity).toInt()
+        return cloudSync?.upsertActivity(activity.copy(id = newId)) ?: Result.success(Unit)
     }
 
-    suspend fun deleteTeacher(id: Int) = dao.deleteTeacher(id)
-
-    suspend fun saveInquiry(inquiry: InquiryEntity) {
-        if (inquiry.id == 0) dao.insertInquiry(inquiry) else dao.updateInquiry(inquiry)
+    suspend fun deleteActivity(id: Int): Result<Unit> {
+        dao.deleteActivity(id)
+        return cloudSync?.deleteDoc("activities", id.toString()) ?: Result.success(Unit)
     }
 
-    suspend fun deleteInquiry(id: Int) = dao.deleteInquiry(id)
+    suspend fun saveTeacher(teacher: TeacherEntity): Result<Unit> {
+        val saved = if (teacher.id == 0) {
+            val newId = dao.insertTeacher(teacher).toInt()
+            teacher.copy(id = newId)
+        } else {
+            dao.updateTeacher(teacher)
+            teacher
+        }
+        return cloudSync?.upsertTeacher(saved) ?: Result.success(Unit)
+    }
+
+    suspend fun deleteTeacher(id: Int): Result<Unit> {
+        dao.deleteTeacher(id)
+        return cloudSync?.deleteDoc("teachers", id.toString()) ?: Result.success(Unit)
+    }
+
+    suspend fun saveInquiry(inquiry: InquiryEntity): Result<Unit> {
+        val saved = if (inquiry.id == 0) {
+            val newId = dao.insertInquiry(inquiry).toInt()
+            inquiry.copy(id = newId)
+        } else {
+            dao.updateInquiry(inquiry)
+            inquiry
+        }
+        return cloudSync?.upsertInquiry(saved) ?: Result.success(Unit)
+    }
+
+    suspend fun deleteInquiry(id: Int): Result<Unit> {
+        dao.deleteInquiry(id)
+        return cloudSync?.deleteDoc("inquiries", id.toString()) ?: Result.success(Unit)
+    }
 
     suspend fun convertInquiryToStudent(
         inquiry: InquiryEntity,
@@ -154,36 +221,50 @@ class PlaySchoolRepository(private val dao: PlaySchoolDao) {
             expiryDate = expiry,
             status = "DUE"
         )
-        dao.insertStudent(student)
-        dao.updateInquiry(inquiry.copy(status = "CONVERTED"))
+        val newStudentId = dao.insertStudent(student).toInt()
+        cloudSync?.upsertStudent(student.copy(id = newStudentId))
+
+        val converted = inquiry.copy(status = "CONVERTED")
+        dao.updateInquiry(converted)
+        cloudSync?.upsertInquiry(converted)
     }
 
-    suspend fun saveNotice(notice: NoticeEntity) = dao.insertNotice(notice)
-    suspend fun deleteNotice(id: Int) = dao.deleteNotice(id)
+    suspend fun saveNotice(notice: NoticeEntity): Result<Unit> {
+        val newId = dao.insertNotice(notice).toInt()
+        return cloudSync?.upsertNotice(notice.copy(id = newId)) ?: Result.success(Unit)
+    }
+
+    suspend fun deleteNotice(id: Int): Result<Unit> {
+        dao.deleteNotice(id)
+        return cloudSync?.deleteDoc("notices", id.toString()) ?: Result.success(Unit)
+    }
 
     suspend fun logReminderSent(
         student: StudentEntity,
         language: String,
         message: String
-    ) {
-        dao.insertReminderLog(
-            ReminderLogEntity(
-                studentId = student.id,
-                studentName = student.name,
-                parentPhone = student.parentPhone,
-                language = language,
-                message = message,
-                sentAt = DateUtils.nowTimestampLabel()
-            )
+    ): Result<Unit> {
+        val log = ReminderLogEntity(
+            studentId = student.id,
+            studentName = student.name,
+            parentPhone = student.parentPhone,
+            language = language,
+            message = message,
+            sentAt = DateUtils.nowTimestampLabel()
         )
+        val newId = dao.insertReminderLog(log).toInt()
+        return cloudSync?.upsertReminderLog(log.copy(id = newId)) ?: Result.success(Unit)
     }
 
-    suspend fun submitCallbackRequest(request: CallbackRequestEntity) {
-        dao.insertCallbackRequest(request)
+    suspend fun submitCallbackRequest(request: CallbackRequestEntity): Result<Unit> {
+        val newId = dao.insertCallbackRequest(request).toInt()
+        return cloudSync?.upsertCallbackRequest(request.copy(id = newId)) ?: Result.success(Unit)
     }
 
-    suspend fun resolveCallbackRequest(request: CallbackRequestEntity) {
-        dao.updateCallbackRequest(request.copy(isResolved = true))
+    suspend fun resolveCallbackRequest(request: CallbackRequestEntity): Result<Unit> {
+        val resolved = request.copy(isResolved = true)
+        dao.updateCallbackRequest(resolved)
+        return cloudSync?.upsertCallbackRequest(resolved) ?: Result.success(Unit)
     }
 
     fun buildReminderMessage(
@@ -205,5 +286,64 @@ class PlaySchoolRepository(private val dao: PlaySchoolDao) {
             .replace("{branch_name}", branchName)
             .replace("{due_amount}", dueText)
             .replace("{renewal_date}", DateUtils.formatDisplay(student.expiryDate))
+    }
+
+    // Daily Care & Safety Pickup
+    suspend fun saveDailyCareLog(log: DailyCareLogEntity): Result<Unit> {
+        dao.upsertDailyCareLog(log)
+        return cloudSync?.upsertDailyCareLog(log) ?: Result.success(Unit)
+    }
+
+    // Expenses & Staff Salaries
+    suspend fun saveExpense(expense: ExpenseEntity): Result<Unit> {
+        val newId = dao.insertExpense(expense).toInt()
+        return cloudSync?.upsertExpense(expense.copy(id = newId)) ?: Result.success(Unit)
+    }
+
+    suspend fun deleteExpense(id: Int): Result<Unit> {
+        dao.deleteExpense(id)
+        return cloudSync?.deleteDoc("expenses", id.toString()) ?: Result.success(Unit)
+    }
+
+    // UPI Payment Verification
+    suspend fun submitUpiRequest(request: UpiPaymentRequestEntity): Result<Unit> {
+        val newId = dao.insertUpiRequest(request).toInt()
+        return cloudSync?.upsertUpiRequest(request.copy(id = newId)) ?: Result.success(Unit)
+    }
+
+    suspend fun approveUpiRequest(request: UpiPaymentRequestEntity, student: StudentEntity): FeePaymentEntity {
+        val receipt = recordPayment(
+            student = student,
+            amount = request.amount,
+            paymentMode = "UPI",
+            remarks = "UPI Verified • UTR: ${request.utrNumber}"
+        )
+        val approved = request.copy(status = "APPROVED")
+        dao.updateUpiRequest(approved)
+        cloudSync?.upsertUpiRequest(approved)
+        return receipt
+    }
+
+    suspend fun rejectUpiRequest(request: UpiPaymentRequestEntity): Result<Unit> {
+        val rejected = request.copy(status = "REJECTED")
+        dao.updateUpiRequest(rejected)
+        return cloudSync?.upsertUpiRequest(rejected) ?: Result.success(Unit)
+    }
+
+    // Franchise Royalty Renewal
+    suspend fun renewFranchiseSchool(branch: BranchEntity, daysToAdd: Int): Result<Unit> {
+        val baseDate = if (DateUtils.offsetDaysIso(0) > branch.franchiseExpiryDate) {
+            DateUtils.todayIso()
+        } else {
+            branch.franchiseExpiryDate
+        }
+        val newExpiry = DateUtils.addDaysToIso(baseDate, daysToAdd)
+        val updated = branch.copy(
+            franchiseExpiryDate = newExpiry,
+            royaltyStatus = "PAID",
+            isActive = true
+        )
+        dao.updateBranch(updated)
+        return cloudSync?.upsertBranch(updated) ?: Result.success(Unit)
     }
 }

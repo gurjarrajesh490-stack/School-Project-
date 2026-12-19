@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Palette
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ActivityPostEntity
+import com.example.data.DailyCareLogEntity
 import com.example.data.DateUtils
 import com.example.data.StudentEntity
 import com.example.data.UserSession
@@ -75,8 +77,10 @@ fun TeacherPortalScreen(
     onSelectTab: (TeacherTab) -> Unit,
     onMarkAttendance: (StudentEntity, String, String) -> Unit,
     onMarkAllPresent: (List<StudentEntity>, String) -> Unit,
+    onSaveCareLog: (DailyCareLogEntity, String) -> Unit = { _, _ -> },
     onSaveActivity: (ActivityPostEntity) -> Unit,
     onDeleteActivity: (Int) -> Unit,
+    onFeedback: (String) -> Unit = {},
     onLogout: () -> Unit
 ) {
     val teacherSession = state.session as? UserSession.Teacher ?: return
@@ -151,8 +155,9 @@ fun TeacherPortalScreen(
                 val navItems = listOf(
                     Triple(TeacherTab.HOME, "Home", Icons.Default.Home),
                     Triple(TeacherTab.ATTENDANCE, "Attendance", Icons.AutoMirrored.Filled.FactCheck),
+                    Triple(TeacherTab.CARE, "Care", Icons.Default.ChildCare),
                     Triple(TeacherTab.ACTIVITIES, "Activities", Icons.Default.Palette),
-                    Triple(TeacherTab.STUDENTS, "My Batch", Icons.Default.Groups)
+                    Triple(TeacherTab.STUDENTS, "Batch", Icons.Default.Groups)
                 )
                 navItems.forEach { (tab, label, icon) ->
                     NavigationBarItem(
@@ -183,6 +188,13 @@ fun TeacherPortalScreen(
                     state = state,
                     onMarkAttendance = onMarkAttendance,
                     onMarkAllPresent = onMarkAllPresent
+                )
+
+                TeacherTab.CARE -> DailyCareAndSafetyScreen(
+                    state = state,
+                    onSaveCareLog = onSaveCareLog,
+                    onFeedback = onFeedback,
+                    onBack = { onSelectTab(TeacherTab.HOME) }
                 )
 
                 TeacherTab.ACTIVITIES -> ActivitiesScreen(

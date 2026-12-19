@@ -1,15 +1,19 @@
 package com.example.ui
 
 import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ActivityPostEntity
 import com.example.data.AppSettingsEntity
 import com.example.data.AttendanceEntity
 import com.example.data.BranchEntity
 import com.example.data.CallbackRequestEntity
+import com.example.data.CloudSyncStatus
+import com.example.data.DailyCareLogEntity
 import com.example.data.DateUtils
+import com.example.data.ExpenseEntity
 import com.example.data.FeePaymentEntity
+import com.example.data.FirestoreCloudSync
 import com.example.data.InquiryEntity
 import com.example.data.MembershipPlanOption
 import com.example.data.NoticeEntity
@@ -18,7 +22,9 @@ import com.example.data.PlaySchoolRepository
 import com.example.data.ReminderLogEntity
 import com.example.data.StudentEntity
 import com.example.data.TeacherEntity
+import com.example.data.UpiPaymentRequestEntity
 import com.example.data.UserSession
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,9 +41,12 @@ enum class AdminTab(val label: String) {
 }
 
 enum class AdminModule(val title: String) {
+    DAILY_CARE("Daily Care & Safety"),
     ACTIVITIES("Activities & Learning"),
     TEACHERS("Teacher Management"),
     INQUIRIES("Admission Inquiries"),
+    EXPENSES("Expenses & Salary"),
+    BIRTHDAYS("Birthdays & Wishes"),
     REPORTS("Reports & Insights"),
     WHATSAPP("WhatsApp Reminders"),
     NOTICES("Notices & Events")
@@ -46,6 +55,7 @@ enum class AdminModule(val title: String) {
 enum class TeacherTab(val label: String) {
     HOME("Home"),
     ATTENDANCE("Attendance"),
+    CARE("Care"),
     ACTIVITIES("Activities"),
     STUDENTS("My Batch")
 }
@@ -78,7 +88,11 @@ data class PlaySchoolUiState(
     val inquiries: List<InquiryEntity> = emptyList(),
     val notices: List<NoticeEntity> = emptyList(),
     val reminderLogs: List<ReminderLogEntity> = emptyList(),
-    val callbackRequests: List<CallbackRequestEntity> = emptyList()
+    val callbackRequests: List<CallbackRequestEntity> = emptyList(),
+    val dailyCareLogs: List<DailyCareLogEntity> = emptyList(),
+    val expenses: List<ExpenseEntity> = emptyList(),
+    val upiRequests: List<UpiPaymentRequestEntity> = emptyList(),
+    val cloudSyncStatus: CloudSyncStatus = CloudSyncStatus.Idle
 ) {
     val effectiveBranchId: Int?
         get() = when (val s = session) {
@@ -140,6 +154,34 @@ data class PlaySchoolUiState(
     val filteredCallbacks: List<CallbackRequestEntity>
         get() = effectiveBranchId?.let { bid -> callbackRequests.filter { it.branchId == bid } } ?: callbackRequests
 
+    val filteredDailyCareLogs: List<DailyCareLogEntity>
+        get() {
+            val byBranch = effectiveBranchId?.let { bid -> dailyCareLogs.filter { it.branchId == bid } } ?: dailyCareLogs
+            return when (val s = session) {
+                is UserSession.Teacher -> byBranch.filter { it.batch.equals(s.assignedBatch, ignoreCase = true) }
+                else -> byBranch
+            }
+        }
+
+    val filteredExpenses: List<ExpenseEntity>
+        get() = effectiveBranchId?.let { bid -> expenses.filter { it.branchId == bid } } ?: expenses
+
+    val filteredUpiRequests: List<UpiPaymentRequestEntity>
+        get() = effectiveBranchId?.let { bid -> upiRequests.filter { it.branchId == bid } } ?: upiRequests
+
+    fun pendingUpiCount(): Int = filteredUpiRequests.count { it.status == "PENDING" }
+
+    fun totalExpenses(): Int = filteredExpenses.sumOf { it.amount }
+
+    fun netBalance(): Int = totalCollectedFees() - totalExpenses()
+
+    fun upcomingBirthdays(): List<Pair<StudentEntity, Int>> =
+        filteredStudents
+            .filter { it.dob.isNotBlank() }
+            .map { it to DateUtils.daysUntilNextBirthday(it.dob) }
+            .filter { it.second <= 365 }
+            .sortedBy { it.second }
+
     fun branchName(branchId: Int?): String =
         if (branchId == null) "All Franchise Schools"
         else branches.find { it.id == branchId }?.name ?: "School #$branchId"
@@ -190,12 +232,19 @@ private data class NavState(
     val activeParentTab: ParentTab = ParentTab.OVERVIEW,
     val preselectedReminderStudentId: Int? = null,
     val receiptModalPayment: FeePaymentEntity? = null,
-    val snackbarMessage: String? = null
+    val snackbarMessage: String? = null,
+    val cloudSyncStatus: CloudSyncStatus = CloudSyncStatus.Idle
 )
 
-class PlaySchoolViewModel(application: Application) : AndroidViewModel(application) {
+class PlaySchoolViewModel(
+    application: Application,
+    firestore: FirebaseFirestore,
+    private val userId: String
+) : ViewModel() {
 
-    private val repository = PlaySchoolRepository(PlaySchoolDatabase.getInstance(application).dao())
+    private val dao = PlaySchoolDatabase.getInstance(application).dao()
+    private val cloudSync = FirestoreCloudSync(firestore, dao, userId)
+    private val repository = PlaySchoolRepository(dao, cloudSync)
     private val navState = MutableStateFlow(NavState())
 
     private val coreDataFlow = combine(
@@ -218,12 +267,21 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
         ExtraDataBundle(activities, teachers, inquiries, notices, reminderLogs)
     }
 
+    private val smartDataFlow = combine(
+        repository.callbackRequests,
+        repository.dailyCareLogs,
+        repository.expenses,
+        repository.upiRequests
+    ) { callbacks, dailyCare, expenses, upiRequests ->
+        SmartDataBundle(callbacks, dailyCare, expenses, upiRequests)
+    }
+
     val uiState: StateFlow<PlaySchoolUiState> = combine(
         navState,
         coreDataFlow,
         extraDataFlow,
-        repository.callbackRequests
-    ) { nav, core, extra, callbacks ->
+        smartDataFlow
+    ) { nav, core, extra, smart ->
         PlaySchoolUiState(
             isReady = nav.isReady,
             session = nav.session,
@@ -245,7 +303,11 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
             inquiries = extra.inquiries,
             notices = extra.notices,
             reminderLogs = extra.reminderLogs,
-            callbackRequests = callbacks
+            callbackRequests = smart.callbackRequests,
+            dailyCareLogs = smart.dailyCareLogs,
+            expenses = smart.expenses,
+            upiRequests = smart.upiRequests,
+            cloudSyncStatus = nav.cloudSyncStatus
         )
     }.stateIn(
         scope = viewModelScope,
@@ -255,9 +317,45 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         viewModelScope.launch {
-            repository.ensureSeeded()
+            cloudSync.bootstrapAndStartSync(
+                scope = viewModelScope,
+                onStatus = { status ->
+                    navState.value = navState.value.copy(cloudSyncStatus = status)
+                }
+            )
             navState.value = navState.value.copy(isReady = true)
         }
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            navState.value = navState.value.copy(
+                cloudSyncStatus = CloudSyncStatus.Syncing("Syncing all school records...")
+            )
+            val result = cloudSync.pushAllLocalDataToCloud()
+            if (result.isSuccess) {
+                val email = (navState.value.cloudSyncStatus as? CloudSyncStatus.Synced)?.email ?: "Google Account"
+                navState.value = navState.value.copy(
+                    cloudSyncStatus = CloudSyncStatus.Synced(email, DateUtils.nowTimestampLabel()),
+                    snackbarMessage = "Cloud backup synced successfully!"
+                )
+            } else {
+                val msg = result.exceptionOrNull()?.message ?: "Sync failed"
+                navState.value = navState.value.copy(
+                    cloudSyncStatus = CloudSyncStatus.Error(msg),
+                    snackbarMessage = "Cloud sync failed: $msg"
+                )
+            }
+        }
+    }
+
+    fun stopCloudListeners() {
+        cloudSync.stopListeners()
+    }
+
+    override fun onCleared() {
+        cloudSync.stopListeners()
+        super.onCleared()
     }
 
     // 4-Role Session Login
@@ -599,6 +697,75 @@ class PlaySchoolViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun saveDailyCareLog(log: DailyCareLogEntity, feedback: String = "Daily care updated") {
+        viewModelScope.launch {
+            repository.saveDailyCareLog(log)
+            if (feedback.isNotBlank()) showMessage(feedback)
+        }
+    }
+
+    fun saveExpense(expense: ExpenseEntity) {
+        viewModelScope.launch {
+            repository.saveExpense(expense)
+            showMessage("Expense recorded")
+        }
+    }
+
+    fun deleteExpense(id: Int) {
+        viewModelScope.launch {
+            repository.deleteExpense(id)
+            showMessage("Expense deleted")
+        }
+    }
+
+    fun submitUpiRequest(student: StudentEntity, amount: Int, utr: String, note: String) {
+        viewModelScope.launch {
+            repository.submitUpiRequest(
+                UpiPaymentRequestEntity(
+                    studentId = student.id,
+                    studentName = student.name,
+                    branchId = student.branchId,
+                    amount = amount,
+                    utrNumber = utr.trim().uppercase(),
+                    submittedAt = DateUtils.nowTimestampLabel(),
+                    status = "PENDING",
+                    note = note.trim()
+                )
+            )
+            showMessage("UPI payment proof sent! Principal will verify & issue receipt.")
+        }
+    }
+
+    fun approveUpiRequest(request: UpiPaymentRequestEntity) {
+        viewModelScope.launch {
+            val student = uiState.value.students.find { it.id == request.studentId }
+            if (student == null) {
+                showMessage("Student record not found for this UPI request")
+                return@launch
+            }
+            val receipt = repository.approveUpiRequest(request, student)
+            navState.value = navState.value.copy(
+                receiptModalPayment = receipt,
+                snackbarMessage = "UPI Verified! Receipt ${receipt.receiptNo} issued"
+            )
+        }
+    }
+
+    fun rejectUpiRequest(request: UpiPaymentRequestEntity) {
+        viewModelScope.launch {
+            repository.rejectUpiRequest(request)
+            showMessage("UPI request marked rejected")
+        }
+    }
+
+    fun renewFranchiseSchool(branch: BranchEntity, daysToAdd: Int) {
+        viewModelScope.launch {
+            repository.renewFranchiseSchool(branch, daysToAdd)
+            val label = if (daysToAdd >= 360) "1 year" else "$daysToAdd days"
+            showMessage("${branch.name} royalty renewed for $label")
+        }
+    }
+
     fun resetDemoData() {
         viewModelScope.launch {
             repository.resetDemoData()
@@ -625,4 +792,11 @@ private data class ExtraDataBundle(
     val inquiries: List<InquiryEntity>,
     val notices: List<NoticeEntity>,
     val reminderLogs: List<ReminderLogEntity>
+)
+
+private data class SmartDataBundle(
+    val callbackRequests: List<CallbackRequestEntity>,
+    val dailyCareLogs: List<DailyCareLogEntity>,
+    val expenses: List<ExpenseEntity>,
+    val upiRequests: List<UpiPaymentRequestEntity>
 )

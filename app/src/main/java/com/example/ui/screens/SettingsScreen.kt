@@ -18,10 +18,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,12 +51,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.data.AppSettingsEntity
 import com.example.data.BranchEntity
+import com.example.data.CloudSyncStatus
 import com.example.data.UserSession
 import com.example.ui.PlaySchoolUiState
 import com.example.ui.components.ContactFooter
 import com.example.ui.components.StatusPill
 import com.example.ui.theme.PastelMintAccent
+import com.example.ui.theme.PastelMintBg
 import com.example.ui.theme.PastelRoseAccent
+import com.example.ui.theme.PastelRoseBg
+import com.example.ui.theme.PastelSkyAccent
+import com.example.ui.theme.PastelSkyBg
 import com.example.ui.theme.RoyalBlue
 
 @Composable
@@ -62,7 +71,9 @@ fun SettingsScreen(
     onSaveBranch: (BranchEntity) -> Unit,
     onToggleBranchStatus: (BranchEntity) -> Unit,
     onDeleteBranch: (Int) -> Unit,
-    onResetDemoData: () -> Unit
+    onResetDemoData: () -> Unit,
+    onSyncNow: () -> Unit = {},
+    onSignOutGoogle: () -> Unit = {}
 ) {
     val isOwner = state.session is UserSession.FranchiseOwner
     val currentSchool = state.activeBranch
@@ -86,6 +97,7 @@ fun SettingsScreen(
     var schoolArea by remember(currentSchool) { mutableStateOf(currentSchool?.cityArea ?: "") }
     var schoolAddress by remember(currentSchool) { mutableStateOf(currentSchool?.address ?: "") }
     var schoolPhone by remember(currentSchool) { mutableStateOf(currentSchool?.phone ?: "") }
+    var schoolUpiId by remember(currentSchool) { mutableStateOf(currentSchool?.upiId ?: "littlebloom@upi") }
 
     var templateEn by remember(state.settings) { mutableStateOf(state.settings.whatsappTemplateEn) }
     var templateHi by remember(state.settings) { mutableStateOf(state.settings.whatsappTemplateHi) }
@@ -99,6 +111,83 @@ fun SettingsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Cloud Backup & Sync Card (visible to Owner & Principal)
+        item {
+            val status = state.cloudSyncStatus
+            val (badgeColor, badgeBg, label, detail) = when (status) {
+                is CloudSyncStatus.Synced -> Quad(
+                    PastelMintAccent, PastelMintBg, "Cloud Synced",
+                    "Account: ${status.email}\nLast synced: ${status.lastSyncedLabel}"
+                )
+                is CloudSyncStatus.Syncing -> Quad(
+                    PastelSkyAccent, PastelSkyBg, "Syncing...",
+                    status.message
+                )
+                is CloudSyncStatus.Error -> Quad(
+                    PastelRoseAccent, PastelRoseBg, "Sync Error",
+                    status.message
+                )
+                CloudSyncStatus.Idle -> Quad(
+                    PastelSkyAccent, PastelSkyBg, "Ready",
+                    "Connected to Firebase Cloud Sync"
+                )
+            }
+            SettingsCard(
+                title = "Cloud Backup & Sync",
+                action = {
+                    Surface(color = badgeBg, shape = RoundedCornerShape(99.dp)) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = when (status) {
+                                    is CloudSyncStatus.Error -> Icons.Default.CloudOff
+                                    is CloudSyncStatus.Syncing -> Icons.Default.Sync
+                                    else -> Icons.Default.CloudDone
+                                },
+                                contentDescription = null,
+                                tint = badgeColor,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(label, style = MaterialTheme.typography.labelSmall, color = badgeColor)
+                        }
+                    }
+                }
+            ) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "New phone ya teacher change hone par isi Google account se sign-in karte hi sara school data wapas aa jayega.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = onSyncNow,
+                        modifier = Modifier.weight(1f).testTag("sync_now_button")
+                    ) {
+                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Sync Now")
+                    }
+                    OutlinedButton(
+                        onClick = onSignOutGoogle,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PastelRoseAccent),
+                        modifier = Modifier.weight(1f).testTag("sign_out_google_button")
+                    ) {
+                        Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Sign Out")
+                    }
+                }
+            }
+        }
+
         if (isOwner) {
             // Franchise Brand Identity
             item {
@@ -230,6 +319,14 @@ fun SettingsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    OutlinedTextField(
+                        value = schoolUpiId,
+                        onValueChange = { schoolUpiId = it },
+                        label = { Text("School UPI ID (Parent Fee Payments)") },
+                        placeholder = { Text("e.g., littlebloom@upi") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("settings_school_upi")
+                    )
                 }
             }
         }
@@ -330,6 +427,7 @@ fun SettingsScreen(
                                     cityArea = schoolArea.trim(),
                                     address = schoolAddress.trim(),
                                     phone = schoolPhone.trim(),
+                                    upiId = schoolUpiId.trim().ifBlank { "littlebloom@upi" },
                                     batchesCsv = cleanBatches,
                                     plansEncoded = encodedPlans
                                 )
@@ -355,6 +453,7 @@ fun SettingsScreen(
                             if (currentSchool != null) {
                                 onSaveBranch(
                                     currentSchool.copy(
+                                        upiId = schoolUpiId.trim().ifBlank { "littlebloom@upi" },
                                         batchesCsv = cleanBatches,
                                         plansEncoded = encodedPlans
                                     )
@@ -451,3 +550,5 @@ private fun SettingsCard(
         }
     }
 }
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)

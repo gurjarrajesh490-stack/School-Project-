@@ -158,6 +158,42 @@ interface PlaySchoolDao {
     @Update
     suspend fun updateCallbackRequest(request: CallbackRequestEntity)
 
+    // Daily Care & Pickup Safety Logs
+    @Query("SELECT * FROM daily_care_logs ORDER BY date DESC")
+    fun observeDailyCareLogs(): Flow<List<DailyCareLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDailyCareLog(log: DailyCareLogEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertDailyCareLogs(logs: List<DailyCareLogEntity>)
+
+    // Expenses & Staff Salaries
+    @Query("SELECT * FROM expenses ORDER BY id DESC")
+    fun observeExpenses(): Flow<List<ExpenseEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExpense(expense: ExpenseEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertExpenses(expenses: List<ExpenseEntity>)
+
+    @Query("DELETE FROM expenses WHERE id = :id")
+    suspend fun deleteExpense(id: Int)
+
+    // UPI Payment Verification Requests
+    @Query("SELECT * FROM upi_payment_requests ORDER BY id DESC")
+    fun observeUpiRequests(): Flow<List<UpiPaymentRequestEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertUpiRequest(request: UpiPaymentRequestEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertUpiRequests(requests: List<UpiPaymentRequestEntity>)
+
+    @Update
+    suspend fun updateUpiRequest(request: UpiPaymentRequestEntity)
+
     // Clear all for Reset Demo Data
     @Query("DELETE FROM app_settings")
     suspend fun clearSettings()
@@ -181,4 +217,10 @@ interface PlaySchoolDao {
     suspend fun clearReminderLogs()
     @Query("DELETE FROM callback_requests")
     suspend fun clearCallbackRequests()
+    @Query("DELETE FROM daily_care_logs")
+    suspend fun clearDailyCareLogs()
+    @Query("DELETE FROM expenses")
+    suspend fun clearExpenses()
+    @Query("DELETE FROM upi_payment_requests")
+    suspend fun clearUpiRequests()
 }

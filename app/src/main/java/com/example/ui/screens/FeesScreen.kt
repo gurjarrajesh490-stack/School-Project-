@@ -20,9 +20,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CurrencyRupee
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -57,14 +60,18 @@ import androidx.compose.ui.unit.dp
 import com.example.data.DateUtils
 import com.example.data.FeePaymentEntity
 import com.example.data.StudentEntity
+import com.example.data.UpiPaymentRequestEntity
 import com.example.ui.PlaySchoolUiState
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.PastelKpiCard
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.PastelAmberAccent
+import com.example.ui.theme.PastelAmberBg
 import com.example.ui.theme.PastelMintAccent
 import com.example.ui.theme.PastelMintBg
 import com.example.ui.theme.PastelPeachAccent
 import com.example.ui.theme.PastelPeachBg
+import com.example.ui.theme.PastelRoseAccent
 import com.example.ui.theme.RoyalBlue
 import com.example.ui.theme.WhatsAppGreen
 import com.example.ui.theme.WhatsAppSoft
@@ -75,13 +82,16 @@ fun FeesScreen(
     preselectedStudentForPayment: StudentEntity? = null,
     onClearPreselectedPayment: () -> Unit = {},
     onRecordPayment: (StudentEntity, Int, String, String) -> Unit,
+    onApproveUpiRequest: (UpiPaymentRequestEntity) -> Unit = {},
+    onRejectUpiRequest: (UpiPaymentRequestEntity) -> Unit = {},
     onViewReceipt: (FeePaymentEntity) -> Unit,
     onQuickWhatsApp: (StudentEntity) -> Unit
 ) {
-    var activeSubTab by remember { mutableIntStateOf(0) } // 0 = Dues & Plans, 1 = Receipts
+    var activeSubTab by remember { mutableIntStateOf(0) } // 0 = Dues, 1 = Receipts, 2 = UPI
     var paymentTarget by remember(preselectedStudentForPayment) {
         mutableStateOf(preselectedStudentForPayment)
     }
+    val pendingUpiCount = state.pendingUpiCount()
 
     val sortedStudents = state.filteredStudents.sortedByDescending { it.dueAmount }
 
@@ -116,23 +126,71 @@ fun FeesScreen(
             }
         }
 
+        if (pendingUpiCount > 0 && activeSubTab != 2) {
+            item {
+                Surface(
+                    color = PastelAmberBg,
+                    shape = RoundedCornerShape(16.dp),
+                    onClick = { activeSubTab = 2 },
+                    modifier = Modifier.fillMaxWidth().testTag("upi_pending_banner")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.QrCode2, contentDescription = null, tint = PastelAmberAccent)
+                            Column {
+                                Text(
+                                    text = "$pendingUpiCount Pending UPI Payment${if (pendingUpiCount > 1) "s" else ""}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = Color(0xFF0F172A)
+                                )
+                                Text(
+                                    text = "Tap to verify UTR & auto-generate receipt",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = PastelAmberAccent
+                                )
+                            }
+                        }
+                        Text("Review", style = MaterialTheme.typography.labelLarge, color = RoyalBlue)
+                    }
+                }
+            }
+        }
+
         item {
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 SegmentedButton(
                     selected = activeSubTab == 0,
                     onClick = { activeSubTab = 0 },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    shape = SegmentedButtonDefaults.itemShape(0, 3),
                     modifier = Modifier.testTag("fees_tab_dues")
                 ) {
-                    Text("Plans & Dues (${sortedStudents.size})")
+                    Text("Dues (${sortedStudents.size})", maxLines = 1)
                 }
                 SegmentedButton(
                     selected = activeSubTab == 1,
                     onClick = { activeSubTab = 1 },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    shape = SegmentedButtonDefaults.itemShape(1, 3),
                     modifier = Modifier.testTag("fees_tab_receipts")
                 ) {
-                    Text("Receipts (${state.filteredPayments.size})")
+                    Text("Receipts (${state.filteredPayments.size})", maxLines = 1)
+                }
+                SegmentedButton(
+                    selected = activeSubTab == 2,
+                    onClick = { activeSubTab = 2 },
+                    shape = SegmentedButtonDefaults.itemShape(2, 3),
+                    modifier = Modifier.testTag("fees_tab_upi")
+                ) {
+                    Text(if (pendingUpiCount > 0) "UPI ($pendingUpiCount)" else "UPI", maxLines = 1)
                 }
             }
         }
@@ -241,11 +299,11 @@ fun FeesScreen(
                     }
                 }
             }
-        } else {
+        } else if (activeSubTab == 1) {
             if (state.filteredPayments.isEmpty()) {
                 item {
                     EmptyStateCard(
-                        icon = Icons.Default.ReceiptLong,
+                        icon = Icons.AutoMirrored.Filled.ReceiptLong,
                         title = "No receipts yet",
                         subtitle = "Recorded payments automatically generate branded printable receipts."
                     )
@@ -292,9 +350,102 @@ fun FeesScreen(
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                     modifier = Modifier.testTag("open_receipt_${payment.id}")
                                 ) {
-                                    Icon(Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Receipt", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            val requests = state.filteredUpiRequests
+            if (requests.isEmpty()) {
+                item {
+                    EmptyStateCard(
+                        icon = Icons.Default.QrCode2,
+                        title = "No UPI payment proofs yet",
+                        subtitle = "When parents pay via UPI and submit their UTR number, it appears here for 1-tap approval."
+                    )
+                }
+            } else {
+                items(requests, key = { it.id }) { req ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        tonalElevation = 1.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = if (req.status == "PENDING") 1.5.dp else 1.dp,
+                                color = if (req.status == "PENDING") PastelAmberAccent.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(18.dp)
+                            )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(req.studentName, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        text = "${state.branchName(req.branchId)} • ${req.submittedAt}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                StatusPill(status = req.status)
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "UTR: ${req.utrNumber}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = RoyalBlue
+                                )
+                                Text(
+                                    text = DateUtils.formatInr(req.amount, state.settings.currencySymbol),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PastelMintAccent
+                                )
+                            }
+                            if (req.note.isNotBlank()) {
+                                Text(
+                                    text = req.note,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (req.status == "PENDING") {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onRejectUpiRequest(req) },
+                                        modifier = Modifier.weight(1f).testTag("reject_upi_${req.id}")
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = null, tint = PastelRoseAccent, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Reject", color = PastelRoseAccent)
+                                    }
+                                    Button(
+                                        onClick = { onApproveUpiRequest(req) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = PastelMintAccent),
+                                        modifier = Modifier.weight(1.4f).testTag("approve_upi_${req.id}")
+                                    ) {
+                                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Approve & Receipt")
+                                    }
                                 }
                             }
                         }

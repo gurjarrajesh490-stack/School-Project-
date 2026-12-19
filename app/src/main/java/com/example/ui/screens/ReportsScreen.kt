@@ -8,14 +8,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,10 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.DateUtils
 import com.example.ui.PlaySchoolUiState
+import com.example.ui.components.ExternalActions
 import com.example.ui.theme.PastelAmberAccent
 import com.example.ui.theme.PastelIndigoAccent
 import com.example.ui.theme.PastelLavenderAccent
@@ -39,9 +52,11 @@ import com.example.ui.theme.RoyalBlue
 @Composable
 fun ReportsScreen(
     state: PlaySchoolUiState,
+    onFeedback: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
 
     val scopedBranches = if (state.effectiveBranchId != null) {
         state.branches.filter { it.id == state.effectiveBranchId }
@@ -64,6 +79,110 @@ fun ReportsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // 0. Net Profit & Export Reports
+        item {
+            val collected = state.totalCollectedFees()
+            val exp = state.totalExpenses()
+            val net = collected - exp
+            val maxFin = maxOf(collected, exp, 1)
+            ReportCard(
+                title = "Financial P&L Summary & Exports",
+                subtitle = "Net Balance: ${DateUtils.formatInr(net, state.settings.currencySymbol)} • ${state.branchName(state.effectiveBranchId)}"
+            ) {
+                LabeledProgressBar(
+                    label = "Total Fee Collection",
+                    valueLabel = DateUtils.formatInr(collected, state.settings.currencySymbol),
+                    fraction = collected.toFloat() / maxFin.toFloat(),
+                    barColor = PastelMintAccent
+                )
+                LabeledProgressBar(
+                    label = "Total Expenses & Salaries",
+                    valueLabel = DateUtils.formatInr(exp, state.settings.currencySymbol),
+                    fraction = exp.toFloat() / maxFin.toFloat(),
+                    barColor = PastelRoseAccent
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val csv = buildString {
+                                appendLine("Student,Batch,School,Parent,Phone,Plan,Paid,Due,Status,DOB,BloodGroup,Allergies")
+                                state.filteredStudents.forEach { s ->
+                                    appendLine(
+                                        listOf(
+                                            s.name, s.batch, state.branchName(s.branchId), s.parentName,
+                                            s.parentPhone, s.membershipPlan, s.paidAmount, s.dueAmount,
+                                            s.status, s.dob, s.bloodGroup, s.allergies
+                                        ).joinToString(",") { "\"${it.toString().replace("\"", "\"\"")}\"" }
+                                    )
+                                }
+                            }
+                            ExternalActions.shareText(context, "Students CSV Export", csv)
+                            onFeedback("Exporting Students CSV…")
+                        },
+                        modifier = Modifier.weight(1f).testTag("export_students_csv")
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Students CSV", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val csv = buildString {
+                                appendLine("ReceiptNo,Date,Student,School,Plan,Mode,Amount,Remarks")
+                                state.filteredPayments.forEach { p ->
+                                    appendLine(
+                                        listOf(
+                                            p.receiptNo, p.paymentDate, p.studentName, state.branchName(p.branchId),
+                                            p.planName, p.paymentMode, p.amount, p.remarks
+                                        ).joinToString(",") { "\"${it.toString().replace("\"", "\"\"")}\"" }
+                                    )
+                                }
+                            }
+                            ExternalActions.shareText(context, "Fee Payments CSV Export", csv)
+                            onFeedback("Exporting Fee Receipts CSV…")
+                        },
+                        modifier = Modifier.weight(1f).testTag("export_fees_csv")
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Fees CSV", maxLines = 1)
+                    }
+                }
+                Button(
+                    onClick = {
+                        val html = buildString {
+                            append("<html><body style='font-family:sans-serif;padding:24px;color:#0F172A;'>")
+                            append("<h2 style='color:#1D4ED8;margin:0;'>${state.settings.brandName} — Management Report</h2>")
+                            append("<p style='color:#475569;'>Scope: ${state.branchName(state.effectiveBranchId)} • Date: ${DateUtils.formatDisplay(DateUtils.todayIso())} • Contact: ${state.settings.phone}</p>")
+                            append("<hr/><h3>Financial Summary</h3><ul>")
+                            append("<li>Fee Collected: ${DateUtils.formatInr(collected, state.settings.currencySymbol)}</li>")
+                            append("<li>Pending Dues: ${DateUtils.formatInr(state.totalPendingFees(), state.settings.currencySymbol)}</li>")
+                            append("<li>Total Expenses & Salaries: ${DateUtils.formatInr(exp, state.settings.currencySymbol)}</li>")
+                            append("<li><b>Net Balance: ${DateUtils.formatInr(net, state.settings.currencySymbol)}</b></li></ul>")
+                            append("<h3>Student Overview (${state.filteredStudents.size})</h3><ul>")
+                            append("<li>Active Paid: $activeCount</li><li>Expiring Soon: $expiringCount</li><li>Pending Due: $dueCount</li></ul>")
+                            append("<h3>Recent Expenses (${state.filteredExpenses.size})</h3><ul>")
+                            state.filteredExpenses.take(15).forEach { e ->
+                                append("<li>${e.date} — ${e.title} (${e.category}): ${DateUtils.formatInr(e.amount, state.settings.currencySymbol)}</li>")
+                            }
+                            append("</ul></body></html>")
+                        }
+                        val ok = ExternalActions.printHtmlReport(context, "LittleBloom_Report_${DateUtils.todayIso()}", html)
+                        onFeedback(if (ok) "Opening Print / Save PDF dialog…" else "Print service unavailable on this device")
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                    modifier = Modifier.fillMaxWidth().testTag("print_full_report_button")
+                ) {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Print / Save PDF Summary Report")
+                }
+            }
+        }
+
         // 1. Branch-wise Fee Collection vs Pending Dues
         item {
             ReportCard(

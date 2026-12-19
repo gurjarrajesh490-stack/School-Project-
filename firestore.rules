@@ -1,0 +1,447 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidTimestamps(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function immutableOwnerAndCreated() {
+      return incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isIntMin(val, minVal) {
+      return val is int && val >= minVal;
+    }
+
+    // Validators
+    function isValidAppSettings(data, userId) {
+      return data.userId == userId
+        && isStr(data.brandName, 1, 120)
+        && isStr(data.tagline, 0, 200)
+        && isStr(data.phone, 0, 30)
+        && isStr(data.currencySymbol, 1, 8)
+        && isStr(data.batchesCsv, 1, 500)
+        && isStr(data.plansEncoded, 1, 1000)
+        && isStr(data.whatsappTemplateEn, 0, 1500)
+        && isStr(data.whatsappTemplateHi, 0, 1500)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidBranch(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.branchNum, 1)
+        && isStr(data.name, 1, 120)
+        && isStr(data.cityArea, 0, 120)
+        && isStr(data.address, 0, 300)
+        && isStr(data.phone, 0, 30)
+        && isStr(data.principalName, 0, 120)
+        && isStr(data.principalEmail, 0, 120)
+        && isStr(data.principalPassword, 0, 80)
+        && isStr(data.franchisePlan, 0, 80)
+        && isIntMin(data.franchiseFee, 0)
+        && isStr(data.franchiseExpiryDate, 0, 20)
+        && data.royaltyStatus in ['PAID', 'EXPIRING_SOON', 'DUE']
+        && isStr(data.upiId, 0, 120)
+        && isStr(data.batchesCsv, 0, 500)
+        && isStr(data.plansEncoded, 0, 1000)
+        && data.active is bool
+        && hasValidTimestamps(data);
+    }
+
+    function isValidStudent(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.studentNum, 1)
+        && isStr(data.name, 1, 120)
+        && isStr(data.ageYears, 0, 30)
+        && isIntMin(data.branchId, 1)
+        && isStr(data.batch, 1, 60)
+        && isStr(data.parentName, 0, 120)
+        && isStr(data.parentPhone, 0, 30)
+        && isStr(data.parentPin, 0, 10)
+        && isStr(data.membershipPlan, 0, 60)
+        && isIntMin(data.planFee, 0)
+        && isIntMin(data.paidAmount, 0)
+        && isStr(data.startDate, 0, 20)
+        && isStr(data.expiryDate, 0, 20)
+        && data.status in ['ACTIVE', 'EXPIRING_SOON', 'DUE']
+        && isStr(data.dob, 0, 20)
+        && isStr(data.bloodGroup, 0, 15)
+        && isStr(data.allergies, 0, 200)
+        && isStr(data.emergencyContact, 0, 30)
+        && isStr(data.authorizedGuardian, 0, 120)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidFeePayment(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.paymentNum, 1)
+        && isStr(data.receiptNo, 1, 60)
+        && isIntMin(data.studentId, 0)
+        && isStr(data.studentName, 0, 120)
+        && isIntMin(data.branchId, 1)
+        && isIntMin(data.amount, 0)
+        && isStr(data.paymentMode, 0, 40)
+        && isStr(data.paymentDate, 0, 20)
+        && isStr(data.planName, 0, 60)
+        && isStr(data.remarks, 0, 300)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidAttendance(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.studentId, 1)
+        && isIntMin(data.branchId, 1)
+        && isStr(data.batch, 0, 60)
+        && isStr(data.date, 0, 20)
+        && data.status in ['PRESENT', 'ABSENT', 'LEAVE']
+        && hasValidTimestamps(data);
+    }
+
+    function isValidActivity(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.activityNum, 1)
+        && isIntMin(data.branchId, 1)
+        && isStr(data.batch, 0, 60)
+        && isStr(data.category, 0, 60)
+        && isStr(data.title, 1, 160)
+        && isStr(data.description, 0, 1200)
+        && isStr(data.postedBy, 0, 120)
+        && isStr(data.date, 0, 20)
+        && isStr(data.timeLabel, 0, 40)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidTeacher(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.teacherNum, 1)
+        && isStr(data.name, 1, 120)
+        && isIntMin(data.branchId, 1)
+        && isStr(data.assignedBatch, 0, 60)
+        && isStr(data.roleTitle, 0, 80)
+        && isStr(data.phone, 0, 30)
+        && isStr(data.email, 0, 120)
+        && isStr(data.password, 0, 80)
+        && data.status in ['PRESENT', 'ON_LEAVE', 'HALF_DAY']
+        && hasValidTimestamps(data);
+    }
+
+    function isValidInquiry(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.inquiryNum, 1)
+        && isStr(data.childName, 1, 120)
+        && isStr(data.ageYears, 0, 30)
+        && isStr(data.parentName, 0, 120)
+        && isStr(data.parentPhone, 0, 30)
+        && isIntMin(data.preferredBranchId, 1)
+        && isStr(data.preferredBatch, 0, 60)
+        && isStr(data.followUpDate, 0, 20)
+        && data.status in ['NEW', 'VISITED', 'CONVERTED']
+        && isStr(data.notes, 0, 600)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidNotice(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.noticeNum, 1)
+        && (!('branchId' in data) || isIntMin(data.branchId, 1))
+        && isStr(data.title, 1, 160)
+        && isStr(data.message, 0, 1500)
+        && isStr(data.eventDate, 0, 20)
+        && isStr(data.category, 0, 40)
+        && isStr(data.postedDate, 0, 20)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidReminderLog(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.logNum, 1)
+        && isIntMin(data.studentId, 0)
+        && isStr(data.studentName, 0, 120)
+        && isStr(data.parentPhone, 0, 30)
+        && data.language in ['EN', 'HI']
+        && isStr(data.message, 0, 2000)
+        && isStr(data.sentAt, 0, 60)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidCallbackRequest(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.requestNum, 1)
+        && isIntMin(data.studentId, 0)
+        && isStr(data.studentName, 0, 120)
+        && isIntMin(data.branchId, 1)
+        && isStr(data.parentName, 0, 120)
+        && isStr(data.parentPhone, 0, 30)
+        && isStr(data.requestType, 0, 60)
+        && isStr(data.note, 0, 600)
+        && isStr(data.requestedAtLabel, 0, 60)
+        && data.resolved is bool
+        && hasValidTimestamps(data);
+    }
+
+    function isValidDailyCareLog(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.studentId, 1)
+        && isIntMin(data.branchId, 1)
+        && isStr(data.batch, 0, 60)
+        && isStr(data.date, 0, 20)
+        && isStr(data.mealStatus, 0, 30)
+        && isStr(data.napStatus, 0, 30)
+        && isStr(data.mood, 0, 30)
+        && isStr(data.checkInTime, 0, 40)
+        && isStr(data.checkOutTime, 0, 40)
+        && isStr(data.pickedUpBy, 0, 120)
+        && isStr(data.pickupOtp, 0, 10)
+        && isStr(data.notes, 0, 500)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidExpense(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.expenseNum, 1)
+        && isIntMin(data.branchId, 1)
+        && isStr(data.title, 1, 160)
+        && isStr(data.category, 0, 60)
+        && isIntMin(data.amount, 0)
+        && isStr(data.date, 0, 20)
+        && isStr(data.paidTo, 0, 120)
+        && isStr(data.paymentMode, 0, 40)
+        && isStr(data.notes, 0, 500)
+        && hasValidTimestamps(data);
+    }
+
+    function isValidUpiRequest(data, userId) {
+      return data.userId == userId
+        && isIntMin(data.requestNum, 1)
+        && isIntMin(data.studentId, 0)
+        && isStr(data.studentName, 0, 120)
+        && isIntMin(data.branchId, 1)
+        && isIntMin(data.amount, 0)
+        && isStr(data.utrNumber, 0, 80)
+        && isStr(data.submittedAt, 0, 60)
+        && data.status in ['PENDING', 'APPROVED', 'REJECTED']
+        && isStr(data.note, 0, 500)
+        && hasValidTimestamps(data);
+    }
+
+    // Per-account isolated cloud vault
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /settings/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','brandName','tagline','phone','currencySymbol','batchesCsv','plansEncoded','whatsappTemplateEn','whatsappTemplateHi','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','brandName','tagline','phone','currencySymbol','batchesCsv','plansEncoded','whatsappTemplateEn','whatsappTemplateHi','createdAt','updatedAt'])
+          && isValidAppSettings(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['brandName','tagline','phone','currencySymbol','batchesCsv','plansEncoded','whatsappTemplateEn','whatsappTemplateHi','updatedAt'])
+          && isValidAppSettings(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /branches/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','branchNum','name','cityArea','address','phone','principalName','principalEmail','principalPassword','franchisePlan','franchiseFee','franchiseExpiryDate','royaltyStatus','upiId','batchesCsv','plansEncoded','active','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','branchNum','name','cityArea','address','phone','principalName','principalEmail','principalPassword','franchisePlan','franchiseFee','franchiseExpiryDate','royaltyStatus','upiId','batchesCsv','plansEncoded','active','createdAt','updatedAt'])
+          && isValidBranch(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['branchNum','name','cityArea','address','phone','principalName','principalEmail','principalPassword','franchisePlan','franchiseFee','franchiseExpiryDate','royaltyStatus','upiId','batchesCsv','plansEncoded','active','updatedAt'])
+          && isValidBranch(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /students/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','studentNum','name','ageYears','branchId','batch','parentName','parentPhone','parentPin','membershipPlan','planFee','paidAmount','startDate','expiryDate','status','dob','bloodGroup','allergies','emergencyContact','authorizedGuardian','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','studentNum','name','ageYears','branchId','batch','parentName','parentPhone','parentPin','membershipPlan','planFee','paidAmount','startDate','expiryDate','status','dob','bloodGroup','allergies','emergencyContact','authorizedGuardian','createdAt','updatedAt'])
+          && isValidStudent(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['studentNum','name','ageYears','branchId','batch','parentName','parentPhone','parentPin','membershipPlan','planFee','paidAmount','startDate','expiryDate','status','dob','bloodGroup','allergies','emergencyContact','authorizedGuardian','updatedAt'])
+          && isValidStudent(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /fee_payments/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','paymentNum','receiptNo','studentId','studentName','branchId','amount','paymentMode','paymentDate','planName','remarks','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','paymentNum','receiptNo','studentId','studentName','branchId','amount','paymentMode','paymentDate','planName','remarks','createdAt','updatedAt'])
+          && isValidFeePayment(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['paymentNum','receiptNo','studentId','studentName','branchId','amount','paymentMode','paymentDate','planName','remarks','updatedAt'])
+          && isValidFeePayment(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /attendance/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','studentId','branchId','batch','date','status','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','studentId','branchId','batch','date','status','createdAt','updatedAt'])
+          && isValidAttendance(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['studentId','branchId','batch','date','status','updatedAt'])
+          && isValidAttendance(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /activities/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','activityNum','branchId','batch','category','title','description','postedBy','date','timeLabel','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','activityNum','branchId','batch','category','title','description','postedBy','date','timeLabel','createdAt','updatedAt'])
+          && isValidActivity(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['activityNum','branchId','batch','category','title','description','postedBy','date','timeLabel','updatedAt'])
+          && isValidActivity(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /teachers/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','teacherNum','name','branchId','assignedBatch','roleTitle','phone','email','password','status','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','teacherNum','name','branchId','assignedBatch','roleTitle','phone','email','password','status','createdAt','updatedAt'])
+          && isValidTeacher(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['teacherNum','name','branchId','assignedBatch','roleTitle','phone','email','password','status','updatedAt'])
+          && isValidTeacher(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /inquiries/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','inquiryNum','childName','ageYears','parentName','parentPhone','preferredBranchId','preferredBatch','followUpDate','status','notes','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','inquiryNum','childName','ageYears','parentName','parentPhone','preferredBranchId','preferredBatch','followUpDate','status','notes','createdAt','updatedAt'])
+          && isValidInquiry(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['inquiryNum','childName','ageYears','parentName','parentPhone','preferredBranchId','preferredBatch','followUpDate','status','notes','updatedAt'])
+          && isValidInquiry(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /notices/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','noticeNum','title','message','eventDate','category','postedDate','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','noticeNum','branchId','title','message','eventDate','category','postedDate','createdAt','updatedAt'])
+          && isValidNotice(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['noticeNum','branchId','title','message','eventDate','category','postedDate','updatedAt'])
+          && isValidNotice(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /reminder_logs/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','logNum','studentId','studentName','parentPhone','language','message','sentAt','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','logNum','studentId','studentName','parentPhone','language','message','sentAt','createdAt','updatedAt'])
+          && isValidReminderLog(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['logNum','studentId','studentName','parentPhone','language','message','sentAt','updatedAt'])
+          && isValidReminderLog(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /callback_requests/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','requestNum','studentId','studentName','branchId','parentName','parentPhone','requestType','note','requestedAtLabel','resolved','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','requestNum','studentId','studentName','branchId','parentName','parentPhone','requestType','note','requestedAtLabel','resolved','createdAt','updatedAt'])
+          && isValidCallbackRequest(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['requestNum','studentId','studentName','branchId','parentName','parentPhone','requestType','note','requestedAtLabel','resolved','updatedAt'])
+          && isValidCallbackRequest(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /daily_care_logs/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','studentId','branchId','batch','date','mealStatus','napStatus','mood','checkInTime','checkOutTime','pickedUpBy','pickupOtp','notes','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','studentId','branchId','batch','date','mealStatus','napStatus','mood','checkInTime','checkOutTime','pickedUpBy','pickupOtp','notes','createdAt','updatedAt'])
+          && isValidDailyCareLog(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['studentId','branchId','batch','date','mealStatus','napStatus','mood','checkInTime','checkOutTime','pickedUpBy','pickupOtp','notes','updatedAt'])
+          && isValidDailyCareLog(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /expenses/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','expenseNum','branchId','title','category','amount','date','paidTo','paymentMode','notes','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','expenseNum','branchId','title','category','amount','date','paidTo','paymentMode','notes','createdAt','updatedAt'])
+          && isValidExpense(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['expenseNum','branchId','title','category','amount','date','paidTo','paymentMode','notes','updatedAt'])
+          && isValidExpense(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+
+      match /upi_requests/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(docId)
+          && incoming().keys().hasAll(['userId','requestNum','studentId','studentName','branchId','amount','utrNumber','submittedAt','status','note','createdAt','updatedAt'])
+          && incoming().keys().hasOnly(['userId','requestNum','studentId','studentName','branchId','amount','utrNumber','submittedAt','status','note','createdAt','updatedAt'])
+          && isValidUpiRequest(incoming(), userId);
+        allow update: if isOwner(userId) && immutableOwnerAndCreated()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['requestNum','studentId','studentName','branchId','amount','utrNumber','submittedAt','status','note','updatedAt'])
+          && isValidUpiRequest(incoming(), userId);
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

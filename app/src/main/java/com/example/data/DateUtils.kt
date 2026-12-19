@@ -41,6 +41,44 @@ object DateUtils {
 
     fun nowTimestampLabel(): String = dateTimeFormat.format(Date())
 
+    fun nowTimeOnly(): String = SimpleDateFormat("hh:mm a", Locale.US).format(Date())
+
+    fun daysUntilNextBirthday(dobIso: String): Int {
+        return try {
+            val parsed = isoFormat.parse(dobIso) ?: return 999
+            val dobCal = Calendar.getInstance().apply { time = parsed }
+            val today = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val nextBday = Calendar.getInstance().apply {
+                set(Calendar.YEAR, today.get(Calendar.YEAR))
+                set(Calendar.MONTH, dobCal.get(Calendar.MONTH))
+                set(Calendar.DAY_OF_MONTH, dobCal.get(Calendar.DAY_OF_MONTH))
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            if (nextBday.before(today)) {
+                nextBday.add(Calendar.YEAR, 1)
+            }
+            val diffMillis = nextBday.timeInMillis - today.timeInMillis
+            (diffMillis / (1000L * 60 * 60 * 24)).toInt()
+        } catch (_: Exception) {
+            999
+        }
+    }
+
+    fun dobOffsetYearsIso(yearsAgo: Int, daysFromToday: Int): String {
+        val cal = Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_YEAR, daysFromToday)
+        cal.add(Calendar.YEAR, -yearsAgo)
+        return isoFormat.format(cal.time)
+    }
+
     fun currentMonthPrefix(): String = todayIso().take(7)
 
     fun currentMonthTitle(): String = monthYearFormat.format(Date())

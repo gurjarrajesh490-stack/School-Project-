@@ -61,6 +61,10 @@ data class BranchEntity(
     val principalEmail: String = "principal@littlebloom.in",
     val principalPassword: String = "bloom123",
     val franchisePlan: String = "Pro Multi-Batch",
+    val franchiseFee: Int = 2500,
+    val franchiseExpiryDate: String = DateUtils.offsetDaysIso(30),
+    val royaltyStatus: String = "PAID", // PAID, EXPIRING_SOON, DUE
+    val upiId: String = "littlebloom@upi",
     val batchesCsv: String = "Playgroup,Nursery,LKG,UKG",
     val plansEncoded: String = "Monthly|1499|30;Quarterly|4200|90;Half-Yearly|8000|180;Annual|15000|365",
     val isActive: Boolean = true
@@ -84,7 +88,12 @@ data class StudentEntity(
     val paidAmount: Int,
     val startDate: String,
     val expiryDate: String,
-    val status: String // ACTIVE, EXPIRING_SOON, DUE
+    val status: String, // ACTIVE, EXPIRING_SOON, DUE
+    val dob: String = "",
+    val bloodGroup: String = "",
+    val allergies: String = "",
+    val emergencyContact: String = "",
+    val authorizedGuardian: String = ""
 ) {
     val dueAmount: Int get() = (planFee - paidAmount).coerceAtLeast(0)
 }
@@ -187,6 +196,49 @@ data class CallbackRequestEntity(
     val note: String,
     val createdAt: String,
     val isResolved: Boolean = false
+)
+
+@Entity(tableName = "daily_care_logs")
+data class DailyCareLogEntity(
+    @PrimaryKey val id: String, // "${studentId}_${date}"
+    val studentId: Int,
+    val branchId: Int,
+    val batch: String,
+    val date: String,
+    val mealStatus: String = "FULL", // FULL, HALF, SKIPPED
+    val napStatus: String = "SLEPT_WELL", // SLEPT_WELL, SHORT_NAP, AWAKE
+    val mood: String = "HAPPY", // HAPPY, PLAYFUL, SLEEPY, CRANKY
+    val checkInTime: String = "",
+    val checkOutTime: String = "",
+    val pickedUpBy: String = "",
+    val pickupOtp: String = "",
+    val notes: String = ""
+)
+
+@Entity(tableName = "expenses")
+data class ExpenseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val branchId: Int,
+    val title: String,
+    val category: String, // Salary, Rent, Snacks, Stationery, Utilities
+    val amount: Int,
+    val date: String,
+    val paidTo: String,
+    val paymentMode: String, // Cash, UPI, Bank Transfer
+    val notes: String = ""
+)
+
+@Entity(tableName = "upi_payment_requests")
+data class UpiPaymentRequestEntity(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val studentId: Int,
+    val studentName: String,
+    val branchId: Int,
+    val amount: Int,
+    val utrNumber: String,
+    val submittedAt: String,
+    val status: String = "PENDING", // PENDING, APPROVED, REJECTED
+    val note: String = ""
 )
 
 sealed interface UserSession {

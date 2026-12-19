@@ -27,11 +27,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bloodtype
+import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,6 +69,12 @@ import com.example.data.UserSession
 import com.example.ui.PlaySchoolUiState
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.StatusPill
+import com.example.ui.theme.PastelAmberAccent
+import com.example.ui.theme.PastelAmberBg
+import com.example.ui.theme.PastelPeachAccent
+import com.example.ui.theme.PastelPeachBg
+import com.example.ui.theme.PastelRoseAccent
+import com.example.ui.theme.PastelRoseBg
 import com.example.ui.theme.PastelSkyAccent
 import com.example.ui.theme.PastelSkyBg
 import com.example.ui.theme.RoyalBlue
@@ -303,6 +312,55 @@ private fun StudentCard(
                 }
             }
 
+            if (student.bloodGroup.isNotBlank() || student.dob.isNotBlank() ||
+                (student.allergies.isNotBlank() && !student.allergies.equals("None", ignoreCase = true))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (student.dob.isNotBlank()) {
+                        Surface(color = PastelAmberBg, shape = RoundedCornerShape(8.dp)) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Default.Cake, contentDescription = null, tint = PastelAmberAccent, modifier = Modifier.size(12.dp))
+                                Text(DateUtils.formatShort(student.dob), style = MaterialTheme.typography.labelSmall, color = PastelAmberAccent)
+                            }
+                        }
+                    }
+                    if (student.bloodGroup.isNotBlank()) {
+                        Surface(color = PastelPeachBg, shape = RoundedCornerShape(8.dp)) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Default.Bloodtype, contentDescription = null, tint = PastelPeachAccent, modifier = Modifier.size(12.dp))
+                                Text(student.bloodGroup, style = MaterialTheme.typography.labelSmall, color = PastelPeachAccent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (student.allergies.isNotBlank() && !student.allergies.equals("None", ignoreCase = true)) {
+                        Surface(color = PastelRoseBg, shape = RoundedCornerShape(8.dp)) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = PastelRoseAccent, modifier = Modifier.size(12.dp))
+                                Text(student.allergies, style = MaterialTheme.typography.labelSmall, color = PastelRoseAccent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                 shape = RoundedCornerShape(12.dp),
@@ -397,6 +455,11 @@ private fun StudentFormDialog(
     var selectedPlanName by remember { mutableStateOf(initial?.membershipPlan ?: plans.first().name) }
     var paidAmountText by remember { mutableStateOf((initial?.paidAmount ?: 0).toString()) }
     var startDate by remember { mutableStateOf(initial?.startDate ?: DateUtils.todayIso()) }
+    var dob by remember { mutableStateOf(initial?.dob ?: "") }
+    var bloodGroup by remember { mutableStateOf(initial?.bloodGroup ?: "") }
+    var allergies by remember { mutableStateOf(initial?.allergies ?: "") }
+    var emergencyContact by remember { mutableStateOf(initial?.emergencyContact ?: "") }
+    var authorizedGuardian by remember { mutableStateOf(initial?.authorizedGuardian ?: "") }
 
     val selectedPlan = plans.find { it.name == selectedPlanName } ?: plans.first()
     val computedExpiry = if (initial != null && initial.membershipPlan == selectedPlan.name) {
@@ -508,6 +571,46 @@ private fun StudentFormDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text("Safety & Medical Profile", style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = dob,
+                        onValueChange = { dob = it },
+                        label = { Text("DOB (yyyy-MM-dd)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1.4f)
+                    )
+                    OutlinedTextField(
+                        value = bloodGroup,
+                        onValueChange = { bloodGroup = it.uppercase().take(4) },
+                        label = { Text("Blood Grp") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = allergies,
+                    onValueChange = { allergies = it },
+                    label = { Text("Allergies / Medical Notes") },
+                    placeholder = { Text("e.g., Peanut Allergy, or None") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = authorizedGuardian,
+                    onValueChange = { authorizedGuardian = it },
+                    label = { Text("Authorized Pickup Guardian") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = emergencyContact,
+                    onValueChange = { emergencyContact = it },
+                    label = { Text("Emergency Contact Number") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Text(
                     text = "Start: ${DateUtils.formatDisplay(startDate)} • Renewal: ${DateUtils.formatDisplay(computedExpiry)}",
                     style = MaterialTheme.typography.bodySmall,
@@ -540,7 +643,12 @@ private fun StudentFormDialog(
                             paidAmount = paid.coerceAtMost(selectedPlan.fee),
                             startDate = startDate,
                             expiryDate = computedExpiry,
-                            status = status
+                            status = status,
+                            dob = dob.trim(),
+                            bloodGroup = bloodGroup.trim(),
+                            allergies = allergies.trim(),
+                            emergencyContact = emergencyContact.trim(),
+                            authorizedGuardian = authorizedGuardian.trim()
                         )
                     )
                 },

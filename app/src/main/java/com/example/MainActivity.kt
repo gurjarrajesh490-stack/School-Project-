@@ -24,19 +24,27 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.StudentEntity
 import com.example.data.UserSession
+import com.example.data.signOutGoogle
 import com.example.ui.AdminModule
 import com.example.ui.AdminTab
 import com.example.ui.PlaySchoolUiState
@@ -45,6 +53,10 @@ import com.example.ui.components.AdminTopHeader
 import com.example.ui.components.FeeReceiptDialog
 import com.example.ui.screens.ActivitiesScreen
 import com.example.ui.screens.AttendanceScreen
+import com.example.ui.screens.BirthdaysScreen
+import com.example.ui.screens.CloudAuthScreen
+import com.example.ui.screens.DailyCareAndSafetyScreen
+import com.example.ui.screens.ExpensesScreen
 import com.example.ui.screens.FeesScreen
 import com.example.ui.screens.FranchiseOwnerOverviewScreen
 import com.example.ui.screens.HomeDashboardScreen
@@ -59,6 +71,10 @@ import com.example.ui.screens.TeacherPortalScreen
 import com.example.ui.screens.TeachersScreen
 import com.example.ui.screens.WhatsAppRemindersScreen
 import com.example.ui.theme.LittleBloomTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,8 +89,43 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LittleBloomApp(
-    viewModel: PlaySchoolViewModel = viewModel()
+private fun LittleBloomApp() {
+    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    DisposableEffect(Unit) {
+        val listener = FirebaseAuth.AuthStateListener { auth ->
+            currentUser = auth.currentUser
+        }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    }
+
+    val user = currentUser
+    if (user == null) {
+        CloudAuthScreen(
+            onAuthSuccess = { currentUser = Firebase.auth.currentUser }
+        )
+    } else {
+        val uid = user.uid
+        val context = LocalContext.current
+        val app = context.applicationContext as android.app.Application
+        val firestore = remember(app) {
+            FirebaseFirestore.getInstance(app.getString(R.string.firestore_database_id))
+        }
+        key(uid) {
+            val vm: PlaySchoolViewModel = viewModel(
+                key = uid,
+                factory = viewModelFactory {
+                    initializer { PlaySchoolViewModel(app, firestore, uid) }
+                }
+            )
+            LittleBloomSignedInApp(viewModel = vm)
+        }
+    }
+}
+
+@Composable
+private fun LittleBloomSignedInApp(
+    viewModel: PlaySchoolViewModel
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -119,8 +170,10 @@ private fun LittleBloomApp(
                         onSelectTab = viewModel::selectTeacherTab,
                         onMarkAttendance = viewModel::markAttendance,
                         onMarkAllPresent = viewModel::markAllPresent,
+                        onSaveCareLog = viewModel::saveDailyCareLog,
                         onSaveActivity = viewModel::saveActivity,
                         onDeleteActivity = viewModel::deleteActivity,
+                        onFeedback = viewModel::showMessage,
                         onLogout = viewModel::logout
                     )
                 }
@@ -136,6 +189,8 @@ private fun LittleBloomApp(
                         onSelectTab = viewModel::selectParentTab,
                         onViewReceipt = viewModel::showReceipt,
                         onSubmitCallback = viewModel::submitParentCallback,
+                        onSubmitUpiRequest = viewModel::submitUpiRequest,
+                        onFeedback = viewModel::showMessage,
                         onLogout = viewModel::logout
                     )
                 }
@@ -171,6 +226,9 @@ private fun AdminShell(
     viewModel: PlaySchoolViewModel,
     snackbarHostState: SnackbarHostState
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
     var preselectedFeeStudent by remember { mutableStateOf<StudentEntity?>(null) }
     val isMasterOverview = state.session is UserSession.FranchiseOwner && state.selectedBranchId == null
 
@@ -220,6 +278,13 @@ private fun AdminShell(
             val module = state.activeModule
             if (module != null) {
                 when (module) {
+                    AdminModule.DAILY_CARE -> DailyCareAndSafetyScreen(
+                        state = state,
+                        onSaveCareLog = viewModel::saveDailyCareLog,
+                        onFeedback = viewModel::showMessage,
+                        onBack = viewModel::closeModule
+                    )
+
                     AdminModule.ACTIVITIES -> ActivitiesScreen(
                         state = state,
                         onSaveActivity = viewModel::saveActivity,
@@ -242,8 +307,23 @@ private fun AdminShell(
                         onBack = viewModel::closeModule
                     )
 
+                    AdminModule.EXPENSES -> ExpensesScreen(
+                        state = state,
+                        onSaveExpense = viewModel::saveExpense,
+                        onDeleteExpense = viewModel::deleteExpense,
+                        onFeedback = viewModel::showMessage,
+                        onBack = viewModel::closeModule
+                    )
+
+                    AdminModule.BIRTHDAYS -> BirthdaysScreen(
+                        state = state,
+                        onFeedback = viewModel::showMessage,
+                        onBack = viewModel::closeModule
+                    )
+
                     AdminModule.REPORTS -> ReportsScreen(
                         state = state,
+                        onFeedback = viewModel::showMessage,
                         onBack = viewModel::closeModule
                     )
 
@@ -271,6 +351,7 @@ private fun AdminShell(
                                 state = state,
                                 onCreateOrUpdateSchool = viewModel::saveBranch,
                                 onToggleSchoolStatus = viewModel::toggleBranchStatus,
+                                onRenewSchool = viewModel::renewFranchiseSchool,
                                 onOpenSchoolWorkspace = { schoolId -> viewModel.selectBranch(schoolId) },
                                 onFeedback = viewModel::showMessage
                             )
@@ -301,6 +382,8 @@ private fun AdminShell(
                         preselectedStudentForPayment = preselectedFeeStudent,
                         onClearPreselectedPayment = { preselectedFeeStudent = null },
                         onRecordPayment = viewModel::recordPayment,
+                        onApproveUpiRequest = viewModel::approveUpiRequest,
+                        onRejectUpiRequest = viewModel::rejectUpiRequest,
                         onViewReceipt = viewModel::showReceipt,
                         onQuickWhatsApp = { student ->
                             viewModel.openModule(AdminModule.WHATSAPP, student.id)
@@ -319,7 +402,15 @@ private fun AdminShell(
                         onSaveBranch = viewModel::saveBranch,
                         onToggleBranchStatus = viewModel::toggleBranchStatus,
                         onDeleteBranch = viewModel::deleteBranch,
-                        onResetDemoData = viewModel::resetDemoData
+                        onResetDemoData = viewModel::resetDemoData,
+                        onSyncNow = viewModel::syncNow,
+                        onSignOutGoogle = {
+                            signOutGoogle(
+                                credentialManager = credentialManager,
+                                scope = scope,
+                                onBeforeSignOut = { viewModel.stopCloudListeners() }
+                            )
+                        }
                     )
                 }
             }

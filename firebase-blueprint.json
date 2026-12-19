@@ -1,0 +1,356 @@
+{
+  "entities": {
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global franchise brand identity, default batches, fee plans, and WhatsApp templates",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 8 },
+        "batchesCsv": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "plansEncoded": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "whatsappTemplateEn": { "type": "string", "maxLength": 1500 },
+        "whatsappTemplateHi": { "type": "string", "maxLength": 1500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "brandName", "tagline", "phone", "currencySymbol", "batchesCsv", "plansEncoded", "whatsappTemplateEn", "whatsappTemplateHi", "createdAt", "updatedAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Franchise playgroup school campus with principal login and royalty status",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "branchNum": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cityArea": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "principalName": { "type": "string", "maxLength": 120 },
+        "principalEmail": { "type": "string", "maxLength": 120 },
+        "principalPassword": { "type": "string", "maxLength": 80 },
+        "franchisePlan": { "type": "string", "maxLength": 80 },
+        "franchiseFee": { "type": "integer", "minimum": 0 },
+        "franchiseExpiryDate": { "type": "string", "maxLength": 20 },
+        "royaltyStatus": { "type": "string", "enum": ["PAID", "EXPIRING_SOON", "DUE"] },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "batchesCsv": { "type": "string", "maxLength": 500 },
+        "plansEncoded": { "type": "string", "maxLength": 1000 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "branchNum", "name", "cityArea", "address", "phone", "principalName", "principalEmail", "principalPassword", "franchisePlan", "franchiseFee", "franchiseExpiryDate", "royaltyStatus", "upiId", "batchesCsv", "plansEncoded", "active", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Enrolled student membership, parent contact, and medical/safety profile",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentNum": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ageYears": { "type": "string", "maxLength": 30 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "batch": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "parentName": { "type": "string", "maxLength": 120 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "parentPin": { "type": "string", "maxLength": 10 },
+        "membershipPlan": { "type": "string", "maxLength": 60 },
+        "planFee": { "type": "integer", "minimum": 0 },
+        "paidAmount": { "type": "integer", "minimum": 0 },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "expiryDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["ACTIVE", "EXPIRING_SOON", "DUE"] },
+        "dob": { "type": "string", "maxLength": 20 },
+        "bloodGroup": { "type": "string", "maxLength": 15 },
+        "allergies": { "type": "string", "maxLength": 200 },
+        "emergencyContact": { "type": "string", "maxLength": 30 },
+        "authorizedGuardian": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentNum", "name", "ageYears", "branchId", "batch", "parentName", "parentPhone", "parentPin", "membershipPlan", "planFee", "paidAmount", "startDate", "expiryDate", "status", "dob", "bloodGroup", "allergies", "emergencyContact", "authorizedGuardian", "createdAt", "updatedAt"]
+    },
+    "FeePayment": {
+      "title": "FeePayment",
+      "description": "Fee payment receipt record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "paymentNum": { "type": "integer", "minimum": 1 },
+        "receiptNo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "studentId": { "type": "integer", "minimum": 0 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "amount": { "type": "integer", "minimum": 0 },
+        "paymentMode": { "type": "string", "maxLength": 40 },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "planName": { "type": "string", "maxLength": 60 },
+        "remarks": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "paymentNum", "receiptNo", "studentId", "studentName", "branchId", "amount", "paymentMode", "paymentDate", "planName", "remarks", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily student attendance status",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "integer", "minimum": 1 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "batch": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["PRESENT", "ABSENT", "LEAVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "branchId", "batch", "date", "status", "createdAt", "updatedAt"]
+    },
+    "ActivityPost": {
+      "title": "ActivityPost",
+      "description": "Daily class learning and activity update",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "activityNum": { "type": "integer", "minimum": 1 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "batch": { "type": "string", "maxLength": 60 },
+        "category": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "postedBy": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "maxLength": 20 },
+        "timeLabel": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "activityNum", "branchId", "batch", "category", "title", "description", "postedBy", "date", "timeLabel", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Teacher login profile and batch assignment",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "teacherNum": { "type": "integer", "minimum": 1 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "assignedBatch": { "type": "string", "maxLength": 60 },
+        "roleTitle": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 120 },
+        "password": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["PRESENT", "ON_LEAVE", "HALF_DAY"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "teacherNum", "name", "branchId", "assignedBatch", "roleTitle", "phone", "email", "password", "status", "createdAt", "updatedAt"]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Admission lead inquiry record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "inquiryNum": { "type": "integer", "minimum": 1 },
+        "childName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ageYears": { "type": "string", "maxLength": 30 },
+        "parentName": { "type": "string", "maxLength": 120 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "preferredBranchId": { "type": "integer", "minimum": 1 },
+        "preferredBatch": { "type": "string", "maxLength": 60 },
+        "followUpDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["NEW", "VISITED", "CONVERTED"] },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "inquiryNum", "childName", "ageYears", "parentName", "parentPhone", "preferredBranchId", "preferredBatch", "followUpDate", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "School notice, event, or circular",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "noticeNum": { "type": "integer", "minimum": 1 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 1500 },
+        "eventDate": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "maxLength": 40 },
+        "postedDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "noticeNum", "title", "message", "eventDate", "category", "postedDate", "createdAt", "updatedAt"]
+    },
+    "ReminderLog": {
+      "title": "ReminderLog",
+      "description": "Log of sent WhatsApp fee reminders",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "logNum": { "type": "integer", "minimum": 1 },
+        "studentId": { "type": "integer", "minimum": 0 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "language": { "type": "string", "enum": ["EN", "HI"] },
+        "message": { "type": "string", "maxLength": 2000 },
+        "sentAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "logNum", "studentId", "studentName", "parentPhone", "language", "message", "sentAt", "createdAt", "updatedAt"]
+    },
+    "CallbackRequest": {
+      "title": "CallbackRequest",
+      "description": "Parent renewal or callback request",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "requestNum": { "type": "integer", "minimum": 1 },
+        "studentId": { "type": "integer", "minimum": 0 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "parentName": { "type": "string", "maxLength": 120 },
+        "parentPhone": { "type": "string", "maxLength": 30 },
+        "requestType": { "type": "string", "maxLength": 60 },
+        "note": { "type": "string", "maxLength": 600 },
+        "requestedAtLabel": { "type": "string", "maxLength": 60 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "requestNum", "studentId", "studentName", "branchId", "parentName", "parentPhone", "requestType", "note", "requestedAtLabel", "resolved", "createdAt", "updatedAt"]
+    },
+    "DailyCareLog": {
+      "title": "DailyCareLog",
+      "description": "Meal, nap, mood, check-in/out and pickup OTP safety log",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "integer", "minimum": 1 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "batch": { "type": "string", "maxLength": 60 },
+        "date": { "type": "string", "maxLength": 20 },
+        "mealStatus": { "type": "string", "maxLength": 30 },
+        "napStatus": { "type": "string", "maxLength": 30 },
+        "mood": { "type": "string", "maxLength": 30 },
+        "checkInTime": { "type": "string", "maxLength": 40 },
+        "checkOutTime": { "type": "string", "maxLength": 40 },
+        "pickedUpBy": { "type": "string", "maxLength": 120 },
+        "pickupOtp": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "branchId", "batch", "date", "mealStatus", "napStatus", "mood", "checkInTime", "checkOutTime", "pickedUpBy", "pickupOtp", "notes", "createdAt", "updatedAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "School operational expense and staff salary record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "expenseNum": { "type": "integer", "minimum": 1 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 60 },
+        "amount": { "type": "integer", "minimum": 0 },
+        "date": { "type": "string", "maxLength": 20 },
+        "paidTo": { "type": "string", "maxLength": 120 },
+        "paymentMode": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "expenseNum", "branchId", "title", "category", "amount", "date", "paidTo", "paymentMode", "notes", "createdAt", "updatedAt"]
+    },
+    "UpiRequest": {
+      "title": "UpiRequest",
+      "description": "Parent UPI fee payment UTR verification request",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "requestNum": { "type": "integer", "minimum": 1 },
+        "studentId": { "type": "integer", "minimum": 0 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "branchId": { "type": "integer", "minimum": 1 },
+        "amount": { "type": "integer", "minimum": 0 },
+        "utrNumber": { "type": "string", "maxLength": 80 },
+        "submittedAt": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "requestNum", "studentId", "studentName", "branchId", "amount", "utrNumber", "submittedAt", "status", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Per-account global brand settings"
+    },
+    "/users/{userId}/branches/{docId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Per-account franchise school campuses"
+    },
+    "/users/{userId}/students/{docId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Per-account students"
+    },
+    "/users/{userId}/fee_payments/{docId}": {
+      "schema": { "$ref": "#/entities/FeePayment" },
+      "description": "Per-account fee receipts"
+    },
+    "/users/{userId}/attendance/{docId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Per-account attendance logs"
+    },
+    "/users/{userId}/activities/{docId}": {
+      "schema": { "$ref": "#/entities/ActivityPost" },
+      "description": "Per-account daily activity posts"
+    },
+    "/users/{userId}/teachers/{docId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Per-account teacher accounts"
+    },
+    "/users/{userId}/inquiries/{docId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Per-account admission inquiries"
+    },
+    "/users/{userId}/notices/{docId}": {
+      "schema": { "$ref": "#/entities/Notice" },
+      "description": "Per-account notices and events"
+    },
+    "/users/{userId}/reminder_logs/{docId}": {
+      "schema": { "$ref": "#/entities/ReminderLog" },
+      "description": "Per-account WhatsApp reminder history"
+    },
+    "/users/{userId}/callback_requests/{docId}": {
+      "schema": { "$ref": "#/entities/CallbackRequest" },
+      "description": "Per-account parent callback requests"
+    },
+    "/users/{userId}/daily_care_logs/{docId}": {
+      "schema": { "$ref": "#/entities/DailyCareLog" },
+      "description": "Per-account daily care and pickup OTP logs"
+    },
+    "/users/{userId}/expenses/{docId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Per-account expenses and salaries"
+    },
+    "/users/{userId}/upi_requests/{docId}": {
+      "schema": { "$ref": "#/entities/UpiRequest" },
+      "description": "Per-account parent UPI UTR verification requests"
+    }
+  }
+}

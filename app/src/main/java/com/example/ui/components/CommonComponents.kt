@@ -9,6 +9,7 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,14 +32,18 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -164,6 +170,49 @@ object ExternalActions {
                         adapter,
                         PrintAttributes.Builder().build()
                     )
+                }
+            }
+            webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun openUpiApp(
+        context: Context,
+        upiId: String,
+        payeeName: String,
+        amount: Int,
+        note: String
+    ): Boolean {
+        return try {
+            val safeAmount = amount.coerceAtLeast(1)
+            val uri = Uri.parse(
+                "upi://pay?pa=${Uri.encode(upiId.trim())}" +
+                    "&pn=${Uri.encode(payeeName.trim())}" +
+                    "&am=$safeAmount" +
+                    "&cu=INR" +
+                    "&tn=${Uri.encode(note.trim())}"
+            )
+            val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun printHtmlReport(context: Context, jobName: String, html: String): Boolean {
+        return try {
+            val webView = WebView(context)
+            webView.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                    val adapter = view.createPrintDocumentAdapter(jobName)
+                    printManager?.print(jobName, adapter, PrintAttributes.Builder().build())
                 }
             }
             webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
@@ -453,24 +502,29 @@ fun PastelKpiCard(
 
 @Composable
 fun StatusPill(status: String, modifier: Modifier = Modifier) {
-    val (label, bg, fg) = when (status.uppercase()) {
-        "ACTIVE", "PRESENT", "CONVERTED", "RESOLVED" -> Triple(
-            status.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
+    val normalized = status.uppercase()
+    val (label, bg, fg) = when (normalized) {
+        "ACTIVE", "PRESENT", "CONVERTED", "RESOLVED", "PAID", "APPROVED", "FULL", "SLEPT_WELL", "HAPPY" -> Triple(
+            normalized.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
             PastelMintBg,
             PastelMintAccent
         )
-        "EXPIRING_SOON", "HALF_DAY", "LEAVE", "VISITED" -> Triple(
-            status.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
+        "EXPIRING_SOON", "HALF_DAY", "LEAVE", "VISITED", "PENDING", "HALF", "SHORT_NAP", "SLEEPY", "PLAYFUL" -> Triple(
+            normalized.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
             PastelAmberBg,
             PastelAmberAccent
         )
-        "DUE", "ABSENT", "ON_LEAVE" -> Triple(
-            status.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
+        "DUE", "ABSENT", "ON_LEAVE", "REJECTED", "SKIPPED", "CRANKY", "SUSPENDED" -> Triple(
+            normalized.replace("_", " ").lowercase().replaceFirstChar { it.uppercase() },
             PastelRoseBg,
             PastelRoseAccent
         )
-        "NEW" -> Triple("New Lead", PastelSkyBg, PastelSkyAccent)
-        else -> Triple(status, PastelPeachBg, PastelPeachAccent)
+        "NEW", "AWAKE" -> Triple(
+            if (normalized == "NEW") "New Lead" else "Awake",
+            PastelSkyBg,
+            PastelSkyAccent
+        )
+        else -> Triple(status.replace("_", " "), PastelPeachBg, PastelPeachAccent)
     }
     Surface(
         color = bg,
@@ -484,6 +538,147 @@ fun StatusPill(status: String, modifier: Modifier = Modifier) {
             color = fg,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
+    }
+}
+
+@Composable
+fun UpiQrCard(
+    upiId: String,
+    payeeName: String,
+    amount: Int,
+    currencySymbol: String,
+    onCopyUpi: () -> Unit,
+    onOpenUpiApp: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cleanUpi = upiId.ifBlank { "littlebloom@upi" }
+    val matrixSize = 15
+    val pattern = remember(cleanUpi, amount) {
+        val seed = (cleanUpi + amount.toString()).hashCode()
+        List(matrixSize) { r ->
+            List(matrixSize) { c ->
+                val inTopLeft = r < 4 && c < 4
+                val inTopRight = r < 4 && c >= matrixSize - 4
+                val inBottomLeft = r >= matrixSize - 4 && c < 4
+                when {
+                    inTopLeft -> r == 0 || r == 3 || c == 0 || c == 3 || (r in 1..2 && c in 1..2 && (r == c || r != c))
+                    inTopRight -> r == 0 || r == 3 || c == matrixSize - 4 || c == matrixSize - 1
+                    inBottomLeft -> r == matrixSize - 4 || r == matrixSize - 1 || c == 0 || c == 3
+                    else -> {
+                        val h = ((r * 31 + c * 17 + seed) xor (seed ushr ((r + c) % 16)))
+                        (h and 1) == 0
+                    }
+                }
+            }
+        }
+    }
+
+    Surface(
+        color = Color(0xFFF8FAFC),
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, RoyalBlue.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Default.QrCode2, contentDescription = null, tint = RoyalBlue, modifier = Modifier.size(18.dp))
+                Text(
+                    text = "Pay School via UPI",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = RoyalBlueDark
+                )
+            }
+
+            Surface(
+                color = Color.White,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .size(144.dp)
+                    .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(14.dp))
+                    .padding(10.dp)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cellW = size.width / matrixSize
+                    val cellH = size.height / matrixSize
+                    for (r in 0 until matrixSize) {
+                        for (c in 0 until matrixSize) {
+                            if (pattern[r][c]) {
+                                drawRect(
+                                    color = Color(0xFF0F172A),
+                                    topLeft = Offset(c * cellW, r * cellH),
+                                    size = Size(cellW * 0.92f, cellH * 0.92f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "Preview QR • Use button below for real UPI app payment",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Surface(
+                color = PastelSkyBg,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = payeeName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PastelSkyAccent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = cleanUpi,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color(0xFF0F172A)
+                        )
+                    }
+                    TextButton(
+                        onClick = onCopyUpi,
+                        modifier = Modifier.testTag("copy_upi_id_button")
+                    ) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Copy")
+                    }
+                }
+            }
+
+            Button(
+                onClick = onOpenUpiApp,
+                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("open_upi_app_button")
+            ) {
+                Text(
+                    text = if (amount > 0) "Open UPI App • Pay ${DateUtils.formatInr(amount, currencySymbol)}"
+                    else "Open UPI App"
+                )
+            }
+        }
     }
 }
 

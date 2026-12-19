@@ -17,9 +17,12 @@ import androidx.room.RoomDatabase
         InquiryEntity::class,
         NoticeEntity::class,
         ReminderLogEntity::class,
-        CallbackRequestEntity::class
+        CallbackRequestEntity::class,
+        DailyCareLogEntity::class,
+        ExpenseEntity::class,
+        UpiPaymentRequestEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class PlaySchoolDatabase : RoomDatabase() {

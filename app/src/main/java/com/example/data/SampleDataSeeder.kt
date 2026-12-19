@@ -16,6 +16,10 @@ object SampleDataSeeder {
                 principalEmail = "jaipur@littlebloom.in",
                 principalPassword = "bloom123",
                 franchisePlan = "Enterprise Campus",
+                franchiseFee = 4999,
+                franchiseExpiryDate = DateUtils.offsetDaysIso(42),
+                royaltyStatus = "PAID",
+                upiId = "littlebloom.jaipur@okicici",
                 isActive = true
             ),
             BranchEntity(
@@ -28,6 +32,10 @@ object SampleDataSeeder {
                 principalEmail = "vaishali@littlebloom.in",
                 principalPassword = "bloom123",
                 franchisePlan = "Pro Multi-Batch",
+                franchiseFee = 2999,
+                franchiseExpiryDate = DateUtils.offsetDaysIso(5),
+                royaltyStatus = "EXPIRING_SOON",
+                upiId = "littlebloom.vaishali@ybl",
                 isActive = true
             ),
             BranchEntity(
@@ -40,6 +48,10 @@ object SampleDataSeeder {
                 principalEmail = "mansarovar@littlebloom.in",
                 principalPassword = "bloom123",
                 franchisePlan = "Standard Franchise",
+                franchiseFee = 1999,
+                franchiseExpiryDate = DateUtils.offsetDaysIso(-3),
+                royaltyStatus = "DUE",
+                upiId = "littlebloom.mansarovar@paytm",
                 isActive = true
             )
         )
@@ -51,84 +63,108 @@ object SampleDataSeeder {
                 parentName = "Rajesh Sharma", parentPhone = "9829011223", parentPin = "1234",
                 membershipPlan = "Quarterly", planFee = 4200, paidAmount = 4200,
                 startDate = DateUtils.offsetDaysIso(-45), expiryDate = DateUtils.offsetDaysIso(45),
-                status = "ACTIVE"
+                status = "ACTIVE",
+                dob = DateUtils.dobOffsetYearsIso(3, 0), bloodGroup = "B+", allergies = "Peanut Allergy",
+                emergencyContact = "9829011999", authorizedGuardian = "Mrs. Sunita Sharma (Mom), Mr. Ramesh (Grandpa)"
             ),
             StudentEntity(
                 id = 2, name = "Ananya Verma", ageYears = "2.5 yrs", branchId = 1, batch = "Playgroup",
                 parentName = "Neha Verma", parentPhone = "9829022334", parentPin = "2345",
                 membershipPlan = "Monthly", planFee = 1499, paidAmount = 500,
                 startDate = DateUtils.offsetDaysIso(-24), expiryDate = DateUtils.offsetDaysIso(6),
-                status = "DUE"
+                status = "DUE",
+                dob = DateUtils.dobOffsetYearsIso(3, 2), bloodGroup = "O+", allergies = "None",
+                emergencyContact = "9829022999", authorizedGuardian = "Mrs. Neha Verma (Mom)"
             ),
             StudentEntity(
                 id = 3, name = "Vivaan Gupta", ageYears = "4.2 yrs", branchId = 1, batch = "LKG",
                 parentName = "Sandeep Gupta", parentPhone = "9829033445", parentPin = "3456",
                 membershipPlan = "Half-Yearly", planFee = 8000, paidAmount = 8000,
                 startDate = DateUtils.offsetDaysIso(-175), expiryDate = DateUtils.offsetDaysIso(5),
-                status = "EXPIRING_SOON"
+                status = "EXPIRING_SOON",
+                dob = DateUtils.dobOffsetYearsIso(4, 9), bloodGroup = "A+", allergies = "Mild Dust Allergy",
+                emergencyContact = "9829033999", authorizedGuardian = "Mr. Sandeep Gupta (Dad)"
             ),
             StudentEntity(
                 id = 4, name = "Myra Joshi", ageYears = "5.0 yrs", branchId = 1, batch = "UKG",
                 parentName = "Ankit Joshi", parentPhone = "9829044556", parentPin = "4567",
                 membershipPlan = "Annual", planFee = 15000, paidAmount = 12000,
                 startDate = DateUtils.offsetDaysIso(-110), expiryDate = DateUtils.offsetDaysIso(255),
-                status = "DUE"
+                status = "DUE",
+                dob = DateUtils.dobOffsetYearsIso(5, 18), bloodGroup = "AB+", allergies = "None",
+                emergencyContact = "9829044999", authorizedGuardian = "Mrs. Ritu Joshi (Mom)"
             ),
             StudentEntity(
                 id = 5, name = "Reyansh Agarwal", ageYears = "3.0 yrs", branchId = 2, batch = "Playgroup",
                 parentName = "Priya Agarwal", parentPhone = "9829055667", parentPin = "5678",
                 membershipPlan = "Quarterly", planFee = 4200, paidAmount = 4200,
                 startDate = DateUtils.offsetDaysIso(-20), expiryDate = DateUtils.offsetDaysIso(70),
-                status = "ACTIVE"
+                status = "ACTIVE",
+                dob = DateUtils.dobOffsetYearsIso(3, 1), bloodGroup = "O+", allergies = "Lactose Sensitive",
+                emergencyContact = "9829055999", authorizedGuardian = "Mrs. Priya Agarwal (Mom)"
             ),
             StudentEntity(
                 id = 6, name = "Diya Rathore", ageYears = "3.8 yrs", branchId = 2, batch = "Nursery",
                 parentName = "Vikram Rathore", parentPhone = "9829066778", parentPin = "6789",
                 membershipPlan = "Monthly", planFee = 1499, paidAmount = 1499,
                 startDate = DateUtils.offsetDaysIso(-26), expiryDate = DateUtils.offsetDaysIso(4),
-                status = "EXPIRING_SOON"
+                status = "EXPIRING_SOON",
+                dob = DateUtils.dobOffsetYearsIso(4, 14), bloodGroup = "B+", allergies = "None",
+                emergencyContact = "9829066999", authorizedGuardian = "Mr. Vikram Rathore (Dad)"
             ),
             StudentEntity(
                 id = 7, name = "Kabir Choudhary", ageYears = "4.5 yrs", branchId = 2, batch = "LKG",
                 parentName = "Sunita Choudhary", parentPhone = "9829077889", parentPin = "7890",
                 membershipPlan = "Quarterly", planFee = 4200, paidAmount = 2200,
                 startDate = DateUtils.offsetDaysIso(-35), expiryDate = DateUtils.offsetDaysIso(55),
-                status = "DUE"
+                status = "DUE",
+                dob = DateUtils.dobOffsetYearsIso(4, 24), bloodGroup = "A-", allergies = "None",
+                emergencyContact = "9829077999", authorizedGuardian = "Mrs. Sunita Choudhary (Mom)"
             ),
             StudentEntity(
                 id = 8, name = "Ira Meena", ageYears = "5.1 yrs", branchId = 2, batch = "UKG",
                 parentName = "Deepak Meena", parentPhone = "9829088990", parentPin = "1122",
                 membershipPlan = "Annual", planFee = 15000, paidAmount = 15000,
                 startDate = DateUtils.offsetDaysIso(-90), expiryDate = DateUtils.offsetDaysIso(275),
-                status = "ACTIVE"
+                status = "ACTIVE",
+                dob = DateUtils.dobOffsetYearsIso(5, 4), bloodGroup = "O+", allergies = "None",
+                emergencyContact = "9829088999", authorizedGuardian = "Mr. Deepak Meena (Dad)"
             ),
             StudentEntity(
                 id = 9, name = "Advait Singh", ageYears = "2.8 yrs", branchId = 3, batch = "Playgroup",
                 parentName = "Ritu Singh", parentPhone = "9829099001", parentPin = "2233",
                 membershipPlan = "Monthly", planFee = 1499, paidAmount = 0,
                 startDate = DateUtils.offsetDaysIso(-12), expiryDate = DateUtils.offsetDaysIso(18),
-                status = "DUE"
+                status = "DUE",
+                dob = DateUtils.dobOffsetYearsIso(3, 7), bloodGroup = "B+", allergies = "None",
+                emergencyContact = "9829099999", authorizedGuardian = "Mrs. Ritu Singh (Mom)"
             ),
             StudentEntity(
                 id = 10, name = "Kavya Pareek", ageYears = "3.6 yrs", branchId = 3, batch = "Nursery",
                 parentName = "Manish Pareek", parentPhone = "9829010101", parentPin = "3344",
                 membershipPlan = "Half-Yearly", planFee = 8000, paidAmount = 8000,
                 startDate = DateUtils.offsetDaysIso(-60), expiryDate = DateUtils.offsetDaysIso(120),
-                status = "ACTIVE"
+                status = "ACTIVE",
+                dob = DateUtils.dobOffsetYearsIso(4, 21), bloodGroup = "A+", allergies = "Egg Allergy",
+                emergencyContact = "9829010999", authorizedGuardian = "Mr. Manish Pareek (Dad)"
             ),
             StudentEntity(
                 id = 11, name = "Ishaan Khandelwal", ageYears = "4.4 yrs", branchId = 3, batch = "LKG",
                 parentName = "Swati Khandelwal", parentPhone = "9829020202", parentPin = "4455",
                 membershipPlan = "Quarterly", planFee = 4200, paidAmount = 4200,
                 startDate = DateUtils.offsetDaysIso(-84), expiryDate = DateUtils.offsetDaysIso(6),
-                status = "EXPIRING_SOON"
+                status = "EXPIRING_SOON",
+                dob = DateUtils.dobOffsetYearsIso(4, 30), bloodGroup = "AB+", allergies = "None",
+                emergencyContact = "9829020999", authorizedGuardian = "Mrs. Swati Khandelwal (Mom)"
             ),
             StudentEntity(
                 id = 12, name = "Sara Bansal", ageYears = "5.2 yrs", branchId = 3, batch = "UKG",
                 parentName = "Gaurav Bansal", parentPhone = "9829030303", parentPin = "5566",
                 membershipPlan = "Annual", planFee = 15000, paidAmount = 10000,
                 startDate = DateUtils.offsetDaysIso(-100), expiryDate = DateUtils.offsetDaysIso(265),
-                status = "DUE"
+                status = "DUE",
+                dob = DateUtils.dobOffsetYearsIso(5, 3), bloodGroup = "O-", allergies = "None",
+                emergencyContact = "9829030999", authorizedGuardian = "Mr. Gaurav Bansal (Dad)"
             )
         )
         dao.insertStudents(students)
@@ -284,5 +320,57 @@ object SampleDataSeeder {
             )
         )
         dao.insertCallbackRequests(callbacks)
+
+        // Seed Daily Care Logs & Safety Pickup OTPs for today
+        val today = DateUtils.todayIso()
+        val careLogs = listOf(
+            DailyCareLogEntity(
+                id = "1_$today", studentId = 1, branchId = 1, batch = "Nursery", date = today,
+                mealStatus = "FULL", napStatus = "SLEPT_WELL", mood = "HAPPY",
+                checkInTime = "09:12 AM", checkOutTime = "", pickedUpBy = "",
+                pickupOtp = "4821", notes = "Finished apple & paratha tiffin cheerfully!"
+            ),
+            DailyCareLogEntity(
+                id = "2_$today", studentId = 2, branchId = 1, batch = "Playgroup", date = today,
+                mealStatus = "HALF", napStatus = "SHORT_NAP", mood = "PLAYFUL",
+                checkInTime = "09:20 AM", checkOutTime = "", pickedUpBy = "",
+                pickupOtp = "7394", notes = "Enjoyed rainbow clay & bead sorting."
+            ),
+            DailyCareLogEntity(
+                id = "5_$today", studentId = 5, branchId = 2, batch = "Playgroup", date = today,
+                mealStatus = "FULL", napStatus = "SLEPT_WELL", mood = "HAPPY",
+                checkInTime = "09:05 AM", checkOutTime = "12:30 PM", pickedUpBy = "Mrs. Priya Agarwal (Mom)",
+                pickupOtp = "6152", notes = "Very active during rhyme circle."
+            )
+        )
+        dao.upsertDailyCareLogs(careLogs)
+
+        // Seed School Expenses & Staff Salaries
+        val expenses = listOf(
+            ExpenseEntity(1, 1, "Staff Salary - Nursery & Playgroup", "Salary", 18000, DateUtils.offsetDaysIso(-5), "Ms. Shalini & Ms. Nisha", "Bank Transfer", "Monthly payroll"),
+            ExpenseEntity(2, 1, "Monthly Campus Rent", "Rent", 12000, DateUtils.offsetDaysIso(-12), "Jaipur Properties", "Bank Transfer", "C-Scheme campus"),
+            ExpenseEntity(3, 1, "Fruits, Milk & Craft Supplies", "Snacks", 2400, DateUtils.offsetDaysIso(-2), "Fresh Mart", "UPI", "Weekly pantry & colors"),
+            ExpenseEntity(4, 2, "Staff Salary - Vaishali Campus", "Salary", 15000, DateUtils.offsetDaysIso(-4), "Ms. Ritika & Ms. Anjali", "Bank Transfer", "Monthly payroll"),
+            ExpenseEntity(5, 2, "Art Stationery & Storybooks", "Stationery", 1850, DateUtils.offsetDaysIso(-3), "KidsWorld Depot", "Cash", "Activity kits"),
+            ExpenseEntity(6, 3, "Electricity & Water Utility", "Utilities", 3100, DateUtils.offsetDaysIso(-6), "JVVNL", "UPI", "Monthly utility bill")
+        )
+        dao.insertExpenses(expenses)
+
+        // Seed Sample Pending UPI Payment Verification Request
+        val upiRequests = listOf(
+            UpiPaymentRequestEntity(
+                id = 1, studentId = 2, studentName = "Ananya Verma", branchId = 1,
+                amount = 999, utrNumber = "435412890123",
+                submittedAt = DateUtils.nowTimestampLabel(),
+                status = "PENDING", note = "Paid balance fee via PhonePe"
+            ),
+            UpiPaymentRequestEntity(
+                id = 2, studentId = 7, studentName = "Kabir Choudhary", branchId = 2,
+                amount = 2000, utrNumber = "435498761234",
+                submittedAt = DateUtils.nowTimestampLabel(),
+                status = "PENDING", note = "Remaining Quarterly fee paid via GPay"
+            )
+        )
+        dao.insertUpiRequests(upiRequests)
     }
 }
